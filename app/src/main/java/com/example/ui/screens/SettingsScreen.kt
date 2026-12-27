@@ -1,0 +1,296 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.ui.theme.AmberCaution
+import com.example.ui.theme.CockpitOutline
+import com.example.ui.theme.CockpitSurface
+import com.example.ui.theme.EmeraldSafe
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.SignWhite
+import com.example.ui.theme.TelemetryBlue
+import com.example.ui.theme.TelemetryCyan
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.viewmodel.VietDriveUiState
+import kotlin.math.roundToInt
+
+@Composable
+fun SettingsScreen(
+    state: VietDriveUiState,
+    onToleranceChange: (Int) -> Unit,
+    onEnterPipMode: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary
+            )
+
+            // 1. Overspeed tolerance slider
+            Surface(
+                color = CockpitSurface,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, CockpitOutline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Speed,
+                                contentDescription = null,
+                                tint = EmeraldSafe,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_tolerance_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary
+                            )
+                        }
+                        Text(
+                            text = "+${state.settings.toleranceKmh} km/h",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = EmeraldSafe
+                        )
+                    }
+
+                    Slider(
+                        value = state.settings.toleranceKmh.toFloat(),
+                        onValueChange = { onToleranceChange(it.roundToInt()) },
+                        valueRange = 0f..10f,
+                        steps = 9,
+                        colors = SliderDefaults.colors(
+                            thumbColor = EmeraldSafe,
+                            activeTrackColor = EmeraldSafe
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_tolerance_slider")
+                    )
+
+                    Text(
+                        text = stringResource(R.string.settings_tolerance_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                }
+            }
+
+            // 2. Native Android Picture-in-Picture Guide Card
+            Surface(
+                color = CockpitSurface,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PictureInPictureAlt,
+                            contentDescription = null,
+                            tint = TelemetryCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_pip_guide_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_pip_guide_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                    Button(
+                        onClick = onEnterPipMode,
+                        colors = ButtonDefaults.buttonColors(containerColor = TelemetryBlue),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_open_pip_button")
+                    ) {
+                        Text(stringResource(R.string.pip_button_enter), color = SignWhite, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // 3. Vietnam Circular 38/2024 Reference Table
+            Surface(
+                color = CockpitSurface,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, CockpitOutline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Gavel,
+                            contentDescription = null,
+                            tint = AmberCaution,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_law_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary
+                        )
+                    }
+
+                    LawRow("Phương tiện", "Trong KDC", "Ngoài KDC", isHeader = true)
+                    HorizontalDivider(color = CockpitOutline)
+                    LawRow("Ô tô con", "50 / 60", "80 / 90")
+                    LawRow("Xe máy (>50cc)", "50 / 60", "60 / 70")
+                    LawRow("Xe tải / Khách", "50 / 60", "70 / 80")
+                    LawRow("Xe gắn máy (<50cc)", "40", "40")
+                }
+            }
+
+            // 4. Camera AI Status Card
+            Surface(
+                color = CockpitSurface,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, CockpitOutline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = AmberCaution,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_ai_status_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_ai_status_placeholder),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LawRow(
+    col1: String,
+    col2: String,
+    col3: String,
+    isHeader: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = col1,
+            style = if (isHeader) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
+            color = if (isHeader) TextSecondary else TextPrimary,
+            modifier = Modifier.weight(1.4f)
+        )
+        Text(
+            text = col2,
+            fontFamily = if (isHeader) null else JetBrainsMonoFamily,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isHeader) TextSecondary else AmberCaution,
+            modifier = Modifier.weight(0.8f)
+        )
+        Text(
+            text = col3,
+            fontFamily = if (isHeader) null else JetBrainsMonoFamily,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isHeader) TextSecondary else EmeraldSafe,
+            modifier = Modifier.weight(0.8f)
+        )
+    }
+}

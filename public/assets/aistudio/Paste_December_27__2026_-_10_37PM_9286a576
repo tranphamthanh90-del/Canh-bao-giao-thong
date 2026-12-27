@@ -1,0 +1,1288 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { GoogleGenAI, Type } from '@google/genai';
+
+// ================== TYPES & CONSTANTS ==================
+type VehicleType = 'motorbike' | 'car' | 'moped' | 'truck';
+type TabType = 'hud' | 'camera' | 'data' | 'settings';
+type AlertKind =
+  | 'speed_camera'
+  | 'no_left_turn'
+  | 'no_right_turn'
+  | 'no_u_turn'
+  | 'no_entry'
+  | 'no_overtaking'
+  | 'speed_limit'
+  | 'custom';
+
+interface RoadPoint {
+  id: string;
+  kind: AlertKind;
+  title: string;
+  voiceText: string;
+  lat: number;
+  lng: number;
+  value?: number; // Dùng cho biển tốc độ nếu có
+  source: 'osm' | 'custom' | 'ai' | 'sim';
+}
+
+interface ActiveAlert extends RoadPoint {
+  distanceMeters: number;
+  detectedAt?: number;
+}
+
+const VEHICLE_LABELS: Record<VehicleType, string> = {
+  motorbike: 'Xe máy (>50cc)',
+  car: 'Ô tô con',
+  moped: 'Xe gắn máy (<50cc)',
+  truck: 'Xe tải / Khách lớn',
+};
+
+const STORAGE_KEY_POINTS = 'vietdrive_custom_points_v1';
+
+// Một số điểm mẫu để test chức năng Kho dữ liệu
+const SAMPLE_POINTS: RoadPoint[] = [
+  {
+    id: 'sample_1',
+    kind: 'speed_camera',
+    title: 'CAMERA PHẠT NGUỘI',
+    voiceText: 'Phía trước có camera phạt nguội',
+    lat: 10.8019,
+    lng: 106.7147,
+    source: 'custom',
+  },
+  {
+    id: 'sample_2',
+    kind: 'no_left_turn',
+    title: 'CẤM RẼ TRÁI',
+    voiceText: 'Phía trước cấm rẽ trái',
+    lat: 10.7769,
+    lng: 106.7009,
+    source: 'custom',
+  },
+];
+
+// ================== HELPER FUNCTIONS ==================
+function getEnvApiKey(): string {
+  try {
+    // @ts-ignore - AI Studio tự inject process.env.API_KEY khi build
+    return process.env.API_KEY || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Luật tốc độ mặc định Việt Nam theo Thông tư 38/2024/TT-BGTVT */
+function getVietnamDefaultLimit(
+  vehicle: VehicleType,
+  isUrban: boolean,
+  isDualCarriageway: boolean
+): number {
+  if (vehicle === 'moped') return 40;
+  if (isUrban) {
+    return isDualCarriageway ? 60 : 50;
+  }
+  switch (vehicle) {
+    case 'car':
+      return isDualCarriageway ? 90 : 80;
+    case 'motorbike':
+      return isDualCarriageway ? 70 : 60;
+    case 'truck':
+      return isDualCarriageway ? 80 : 70;
+    default:
+      return 50;
+  }
+}
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function calculateBearing(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const toDeg = (r: number) => (r * 180) / Math.PI;
+  const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+function angleDiff(a: number, b: number): number {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+// ================== SIGN SVG COMPONENT ==================
+const SignBadge: React.FC<{ kind: AlertKind; value?: number; size?: number }> = ({
+  kind,
+  value,
+  size = 64,
+}) => {
+  if (kind === 'speed_limit') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="45" fill="#ffffff" stroke="#e53935" strokeWidth="10" />
+        <text
+          x="50"
+          y="63"
+          textAnchor="middle"
+          fontSize="40"
+          fontWeight="900"
+          fill="#111111"
+          fontFamily="sans-serif"
+        >
+          {value ?? 50}
+        </text>
+      </svg>
+    );
+  }
+
+  if (kind === 'speed_camera') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 100 100">
+        <rect x="8" y="8" width="84" height="84" rx="16" fill="#1565c0" stroke="#fff" strokeWidth="5" />
+        <rect x="24" y="36" width="38" height="28" rx="5" fill="#fff" />
+        <polygon points="64,43 80,34 80,66 64,57" fill="#fff" />
+        <circle cx="43" cy="50" r="8" fill="#1565c0" />
+      </svg>
+    );
+  }
+
+  // Biển cấm chung (Cấm rẽ / cấm quay đầu / cấm đi ngược chiều)
+  const label =
+    kind === 'no_left_turn'
+      ? '↰'
+      : kind === 'no_right_turn'
+      ? '↱'
+      : kind === 'no_u_turn'
+      ? '↶'
+      : kind === 'no_entry'
+      ? '—'
+      : '!';
+
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100">
+      <circle
+        cx="50"
+        cy="50"
+        r="45"
+        fill={kind === 'no_entry' ? '#e53935' : '#ffffff'}
+        stroke="#e53935"
+        strokeWidth="10"
+      />
+      <text
+        x="50"
+        y="65"
+        textAnchor="middle"
+        fontSize="46"
+        fontWeight="900"
+        fill={kind === 'no_entry' ? '#ffffff' : '#111111'}
+      >
+        {label}
+      </text>
+      {kind !== 'no_entry' && (
+        <line x1="20" y1="20" x2="80" y2="80" stroke="#e53935" strokeWidth="8" />
+      )}
+    </svg>
+  );
+};
+
+// ================== MAIN APP ==================
+export default function App() {
+  // Navigation & Core State
+  const [activeTab, setActiveTab] = useState<TabType>('hud');
+  const [vehicle, setVehicle] = useState<VehicleType>('motorbike');
+  const [isUrban, setIsUrban] = useState<boolean>(true);
+  const [isDualRoad, setIsDualRoad] = useState<boolean>(false);
+  const [tolerance, setTolerance] = useState<number>(3);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
+  const [customApiKey, setCustomApiKey] = useState<string>('');
+
+  // GPS & Speed State
+  const [gpsStatus, setGpsStatus] = useState<string>('Đang chờ tín hiệu GPS...');
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
+  const [coords, setCoords] = useState<{ lat: number; lng: number; heading: number | null } | null>(
+    null
+  );
+  const [realSpeedKmh, setRealSpeedKmh] = useState<number>(0);
+  const [roadName, setRoadName] = useState<string>('Chưa xác định tuyến đường');
+  const [osmMaxSpeed, setOsmMaxSpeed] = useState<number | null>(null);
+  const [osmPoints, setOsmPoints] = useState<RoadPoint[]>([]);
+
+  // Custom Local Points (Import / Pin)
+  const [customPoints, setCustomPoints] = useState<RoadPoint[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_POINTS);
+      return saved ? JSON.parse(saved) : SAMPLE_POINTS;
+    } catch {
+      return SAMPLE_POINTS;
+    }
+  });
+
+  // Simulation Mode
+  const [simMode, setSimMode] = useState<boolean>(false);
+  const [simSpeed, setSimSpeed] = useState<number>(0);
+  const [simLimitOverride, setSimLimitOverride] = useState<number | null>(null);
+  const [simAlert, setSimAlert] = useState<ActiveAlert | null>(null);
+
+  // Camera AI Sign Scanner
+  const [cameraOn, setCameraOn] = useState<boolean>(false);
+  const [aiStatus, setAiStatus] = useState<string>('Chưa bật camera quét biển');
+  const [aiOverrideLimit, setAiOverrideLimit] = useState<{ value: number; expiresAt: number } | null>(
+    null
+  );
+  const [aiAlert, setAiAlert] = useState<ActiveAlert | null>(null);
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
+  const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Floating Pop-up (Picture-in-Picture)
+  const [isPipActive, setIsPipActive] = useState<boolean>(false);
+  const [pipNotice, setPipNotice] = useState<string>('');
+  const pipCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pipVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  // In-App Pop-up Dismissal
+  const [dismissedAlertId, setDismissedAlertId] = useState<string | null>(null);
+
+  // Internal Refs (Throttle & Audio Cooldown)
+  const lastOverpassRef = useRef<{ lat: number; lng: number; time: number }>({
+    lat: 0,
+    lng: 0,
+    time: 0,
+  });
+  const lastOverspeedVoiceRef = useRef<number>(0);
+  const lastAlertVoiceRef = useRef<{ key: string; time: number }>({ key: '', time: 0 });
+  const prevLimitRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  // Save custom points
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_POINTS, JSON.stringify(customPoints));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [customPoints]);
+
+  // ================== VOICE & BEEP ENGINE ==================
+  const playBeep = useCallback(() => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtxRef.current) audioCtxRef.current = new AudioCtx();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') ctx.resume();
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.25);
+    } catch {
+      // ignore audio errors
+    }
+  }, []);
+
+  const speakVN = useCallback(
+    (text: string) => {
+      if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'vi-VN';
+        utter.rate = 1.1;
+        window.speechSynthesis.speak(utter);
+      } catch {
+        // ignore TTS errors
+      }
+    },
+    [voiceEnabled]
+  );
+
+  // ================== SCREEN WAKE LOCK ==================
+  useEffect(() => {
+    let wakeLock: any = null;
+    const requestWake = async () => {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await (navigator as any).wakeLock.request('screen');
+        }
+      } catch {
+        // ignore if unsupported or not visible
+      }
+    };
+    requestWake();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') requestWake();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      if (wakeLock) wakeLock.release().catch(() => {});
+    };
+  }, []);
+
+  // ================== OVERPASS API (OSM) ==================
+  const fetchOverpassData = useCallback(async (lat: number, lng: number) => {
+    const now = Date.now();
+    const moved = haversineMeters(lastOverpassRef.current.lat, lastOverpassRef.current.lng, lat, lng);
+    if (lastOverpassRef.current.time !== 0 && moved < 300 && now - lastOverpassRef.current.time < 15000) {
+      return;
+    }
+    lastOverpassRef.current = { lat, lng, time: now };
+
+    const query = `
+      [out:json][timeout:8];
+      (
+        way(around:45,${lat},${lng})["highway"];
+        node(around:600,${lat},${lng})["highway"="speed_camera"];
+        node(around:600,${lat},${lng})["enforcement"];
+        relation(around:400,${lat},${lng})["type"="restriction"];
+      );
+      out center tags;
+    `;
+
+    try {
+      const res = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        body: `data=${encodeURIComponent(query)}`,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const elements = data.elements || [];
+
+      let foundName: string | null = null;
+      let foundSpeed: number | null = null;
+      let foundDual = false;
+      const foundPoints: RoadPoint[] = [];
+
+      for (const el of elements) {
+        const tags = el.tags || {};
+        if (el.type === 'way') {
+          if (!foundName && tags.name) foundName = tags.name;
+          if (!foundSpeed && tags.maxspeed) {
+            const parsed = parseInt(String(tags.maxspeed).replace(/\D/g, ''), 10);
+            if (!isNaN(parsed) && parsed >= 20 && parsed <= 120) foundSpeed = parsed;
+          }
+          const lanes = parseInt(tags.lanes || '1', 10);
+          if ((tags.oneway === 'yes' && lanes >= 2) || ['trunk', 'primary'].includes(tags.highway)) {
+            foundDual = true;
+          }
+        } else if (el.type === 'node' && el.lat && el.lon) {
+          foundPoints.push({
+            id: `osm_cam_${el.id}`,
+            kind: 'speed_camera',
+            title: 'CAMERA PHẠT NGUỘI',
+            voiceText: 'Phía trước có camera phạt nguội',
+            lat: el.lat,
+            lng: el.lon,
+            source: 'osm',
+          });
+        } else if (el.type === 'relation' && el.center) {
+          const r = String(tags.restriction || '');
+          if (r.includes('no_left_turn')) {
+            foundPoints.push({
+              id: `osm_rel_${el.id}`,
+              kind: 'no_left_turn',
+              title: 'CẤM RẼ TRÁI',
+              voiceText: 'Phía trước cấm rẽ trái',
+              lat: el.center.lat,
+              lng: el.center.lon,
+              source: 'osm',
+            });
+          } else if (r.includes('no_right_turn')) {
+            foundPoints.push({
+              id: `osm_rel_${el.id}`,
+              kind: 'no_right_turn',
+              title: 'CẤM RẼ PHẢI',
+              voiceText: 'Phía trước cấm rẽ phải',
+              lat: el.center.lat,
+              lng: el.center.lon,
+              source: 'osm',
+            });
+          } else if (r.includes('no_u_turn')) {
+            foundPoints.push({
+              id: `osm_rel_${el.id}`,
+              kind: 'no_u_turn',
+              title: 'CẤM QUAY ĐẦU',
+              voiceText: 'Phía trước cấm quay đầu',
+              lat: el.center.lat,
+              lng: el.center.lon,
+              source: 'osm',
+            });
+          }
+        }
+      }
+
+      if (foundName) setRoadName(foundName);
+      setOsmMaxSpeed(foundSpeed);
+      setIsDualRoad(foundDual);
+      setOsmPoints(foundPoints);
+    } catch {
+      // Mất mạng -> tự động dùng luật tốc độ VN và điểm offline đã lưu
+    }
+  }, []);
+
+  // ================== GPS WATCHER ==================
+  useEffect(() => {
+    if (!('geolocation' in navigator)) {
+      setGpsStatus('Thiết bị không hỗ trợ GPS');
+      return;
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude, longitude, speed, heading, accuracy } = pos.coords;
+        setGpsStatus('GPS hoạt động tốt');
+        setGpsAccuracy(Math.round(accuracy));
+        setCoords({ lat: latitude, lng: longitude, heading: heading ?? null });
+
+        // Đổi m/s -> km/h, lọc nhiễu dưới 3 km/h khi đứng yên
+        const kmh = speed && speed > 0 ? Math.round(speed * 3.6) : 0;
+        setRealSpeedKmh(kmh < 3 ? 0 : kmh);
+
+        fetchOverpassData(latitude, longitude);
+      },
+      (err) => {
+        setGpsStatus(
+          err.code === 1
+            ? 'Chưa cấp quyền GPS (Hãy cho phép Vị trí)'
+            : 'Đang dò tín hiệu vệ tinh...'
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+    );
+
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [fetchOverpassData]);
+
+  // ================== COMPUTED SPEED LIMIT & ALERTS ==================
+  const defaultLimit = getVietnamDefaultLimit(vehicle, isUrban, isDualRoad);
+  const nowTs = Date.now();
+  const validAiLimit = aiOverrideLimit && aiOverrideLimit.expiresAt > nowTs ? aiOverrideLimit.value : null;
+
+  const currentSpeed = simMode ? simSpeed : realSpeedKmh;
+  const speedLimit = (() => {
+    if (simMode && simLimitOverride) return simLimitOverride;
+    if (validAiLimit) return validAiLimit;
+    if (vehicle === 'moped') return 40;
+    if (osmMaxSpeed) return Math.min(osmMaxSpeed, defaultLimit);
+    return defaultLimit;
+  })();
+
+  const isOverspeed = currentSpeed > speedLimit + tolerance;
+  const isNearLimit = !isOverspeed && currentSpeed >= speedLimit - 5 && currentSpeed > 0;
+
+  // Tìm điểm cảnh báo gần nhất phía trước (bán kính 250m)
+  const nearestRoadAlert: ActiveAlert | null = (() => {
+    if (simMode && simAlert) return simAlert;
+    if (aiAlert && aiAlert.detectedAt && Date.now() - aiAlert.detectedAt < 12000) return aiAlert;
+    if (!coords) return null;
+
+    const allPoints = [...customPoints, ...osmPoints];
+    let best: ActiveAlert | null = null;
+
+    for (const pt of allPoints) {
+      const dist = Math.round(haversineMeters(coords.lat, coords.lng, pt.lat, pt.lng));
+      if (dist < 10 || dist > 260) continue;
+
+      if (coords.heading !== null && !isNaN(coords.heading) && realSpeedKmh > 5) {
+        const bearing = calculateBearing(coords.lat, coords.lng, pt.lat, pt.lng);
+        if (angleDiff(coords.heading, bearing) > 65) continue;
+      }
+
+      if (!best || dist < best.distanceMeters) {
+        best = { ...pt, distanceMeters: dist };
+      }
+    }
+    return best;
+  })();
+
+  // Kích hoạt giọng nói cảnh báo
+  useEffect(() => {
+    if (prevLimitRef.current !== null && prevLimitRef.current !== speedLimit) {
+      speakVN(`Tốc độ giới hạn ${speedLimit}`);
+    }
+    prevLimitRef.current = speedLimit;
+  }, [speedLimit, speakVN]);
+
+  useEffect(() => {
+    if (!isOverspeed) return;
+    const now = Date.now();
+    if (now - lastOverspeedVoiceRef.current > 6000) {
+      lastOverspeedVoiceRef.current = now;
+      playBeep();
+      speakVN(`Bạn đang chạy quá tốc độ giới hạn ${speedLimit}`);
+    }
+  }, [isOverspeed, speedLimit, playBeep, speakVN]);
+
+  useEffect(() => {
+    if (!nearestRoadAlert) return;
+    const now = Date.now();
+    if (
+      lastAlertVoiceRef.current.key !== nearestRoadAlert.id ||
+      now - lastAlertVoiceRef.current.time > 15000
+    ) {
+      lastAlertVoiceRef.current = { key: nearestRoadAlert.id, time: now };
+      setDismissedAlertId(null);
+      const distText =
+        nearestRoadAlert.distanceMeters > 0 ? `, cách ${nearestRoadAlert.distanceMeters} mét` : '';
+      speakVN(`${nearestRoadAlert.voiceText}${distText}`);
+    }
+  }, [nearestRoadAlert, speakVN]);
+
+  // ================== CAMERA AI SIGN SCANNER (GEMINI) ==================
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let intervalId: number | null = null;
+    let isBusy = false;
+
+    if (!cameraOn) {
+      setAiStatus('Camera AI đang tắt');
+      return;
+    }
+
+    const startCamera = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        if (cameraVideoRef.current) {
+          cameraVideoRef.current.srcObject = stream;
+          await cameraVideoRef.current.play();
+        }
+        setAiStatus('Đang quét biển báo thực tế (mỗi 3 giây)...');
+
+        intervalId = window.setInterval(async () => {
+          if (isBusy || !cameraVideoRef.current || !captureCanvasRef.current) return;
+          const apiKey = customApiKey.trim() || getEnvApiKey();
+          if (!apiKey) {
+            setAiStatus('Thiếu Gemini API Key (Kiểm tra mục Cài đặt)');
+            return;
+          }
+
+          isBusy = true;
+          try {
+            const video = cameraVideoRef.current;
+            const canvas = captureCanvasRef.current;
+            canvas.width = 480;
+            canvas.height = 360;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const base64 = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
+
+            const ai = new GoogleGenAI({ apiKey });
+            const response = await ai.models.generateContent({
+              model: 'gemini-2.5-flash',
+              contents: [
+                {
+                  inlineData: { mimeType: 'image/jpeg', data: base64 },
+                },
+                {
+                  text: 'Nhận diện biển báo giao thông Việt Nam (QCVN 41) rõ nét nhất trong ảnh. Nếu không có biển báo rõ ràng, trả về detected: false.',
+                },
+              ],
+              config: {
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    detected: { type: Type.BOOLEAN },
+                    signType: {
+                      type: Type.STRING,
+                      description:
+                        'speed_limit | no_left_turn | no_right_turn | no_u_turn | no_entry | no_overtaking | residential_start | residential_end | camera_zone | none',
+                    },
+                    speedValue: { type: Type.INTEGER },
+                    vietnameseLabel: { type: Type.STRING },
+                  },
+                  required: ['detected', 'signType'],
+                },
+              },
+            });
+
+            const parsed = JSON.parse(response.text || '{}');
+            if (parsed.detected && parsed.signType && parsed.signType !== 'none') {
+              setAiStatus(`AI đọc thấy: ${parsed.vietnameseLabel || parsed.signType}`);
+
+              if (parsed.signType === 'speed_limit' && parsed.speedValue >= 20) {
+                setAiOverrideLimit({ value: parsed.speedValue, expiresAt: Date.now() + 15000 });
+              } else if (parsed.signType === 'residential_start') {
+                setIsUrban(true);
+                speakVN('Bắt đầu khu đông dân cư');
+              } else if (parsed.signType === 'residential_end') {
+                setIsUrban(false);
+                speakVN('Hết khu đông dân cư');
+              } else {
+                const mapKind: Record<string, AlertKind> = {
+                  no_left_turn: 'no_left_turn',
+                  no_right_turn: 'no_right_turn',
+                  no_u_turn: 'no_u_turn',
+                  no_entry: 'no_entry',
+                  no_overtaking: 'no_overtaking',
+                  camera_zone: 'speed_camera',
+                };
+                const mappedKind = mapKind[parsed.signType] || 'custom';
+                const label = (parsed.vietnameseLabel || parsed.signType).toUpperCase();
+                setAiAlert({
+                  id: `ai_${Date.now()}`,
+                  kind: mappedKind,
+                  title: `AI: ${label}`,
+                  voiceText: `Phát hiện biển ${parsed.vietnameseLabel || label}`,
+                  lat: coords?.lat ?? 0,
+                  lng: coords?.lng ?? 0,
+                  distanceMeters: 0,
+                  source: 'ai',
+                  detectedAt: Date.now(),
+                });
+              }
+            } else {
+              setAiStatus('Đang quét đường... (Chưa thấy biển báo)');
+            }
+          } catch {
+            setAiStatus('Đang thử kết nối lại Gemini AI...');
+          } finally {
+            isBusy = false;
+          }
+        }, 3000);
+      } catch {
+        setAiStatus('Không mở được camera (Hãy cấp quyền Camera)');
+        setCameraOn(false);
+      }
+    };
+
+    startCamera();
+    return () => {
+      if (intervalId) window.clearInterval(intervalId);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+  }, [cameraOn, customApiKey, coords, speakVN]);
+
+  // ================== FLOATING POP-UP (PICTURE-IN-PICTURE) ==================
+  const drawPipFrame = useCallback(
+    (flashTick: boolean) => {
+      const canvas = pipCanvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const W = canvas.width;
+      const H = canvas.height;
+
+      // Nền đen hoặc đỏ nhấp nháy khi vượt tốc độ
+      ctx.fillStyle = isOverspeed ? (flashTick ? '#b71c1c' : '#7f0000') : '#121212';
+      ctx.fillRect(0, 0, W, H);
+
+      // Viền ngoài
+      ctx.strokeStyle = isOverspeed ? '#ff5252' : '#333333';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, W - 6, H - 6);
+
+      // Tốc độ thực tế (Trái)
+      ctx.fillStyle = isOverspeed ? '#ffffff' : isNearLimit ? '#ffb300' : '#4caf50';
+      ctx.font = 'bold 92px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(currentSpeed), 110, 108);
+
+      ctx.fillStyle = '#cccccc';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText('km/h', 110, 136);
+
+      // Biển giới hạn tốc độ chuẩn VN (Phải)
+      const cx = 275;
+      const cy = 78;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = '#e53935';
+      ctx.stroke();
+
+      ctx.fillStyle = '#111111';
+      ctx.font = 'bold 46px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(speedLimit), cx, cy + 16);
+
+      // Dải cảnh báo đáy (Camera / Cấm rẽ / Quá tốc độ)
+      const bannerText = nearestRoadAlert
+        ? `${nearestRoadAlert.title}${nearestRoadAlert.distanceMeters > 0 ? ` • ${nearestRoadAlert.distanceMeters}m` : ''}`
+        : isOverspeed
+        ? `QUÁ TỐC ĐỘ (+${currentSpeed - speedLimit} km/h)`
+        : `${isUrban ? 'TRONG KDC' : 'NGOÀI KDC'} • ${VEHICLE_LABELS[vehicle]}`;
+
+      ctx.fillStyle = nearestRoadAlert || isOverspeed ? '#d32f2f' : '#263238';
+      ctx.fillRect(0, H - 46, W, 46);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 19px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(bannerText.slice(0, 34), W / 2, H - 16);
+    },
+    [currentSpeed, speedLimit, isOverspeed, isNearLimit, nearestRoadAlert, isUrban, vehicle]
+  );
+
+  // Vẽ lại khung PiP định kỳ để giữ luồng video mượt khi thu nhỏ ra ngoài app
+  useEffect(() => {
+    let tick = false;
+    drawPipFrame(false);
+    const id = window.setInterval(() => {
+      tick = !tick;
+      drawPipFrame(tick);
+    }, 450);
+    return () => window.clearInterval(id);
+  }, [drawPipFrame]);
+
+  const toggleFloatingPip = async () => {
+    setPipNotice('');
+    try {
+      const video = pipVideoRef.current;
+      const canvas = pipCanvasRef.current;
+      if (!video || !canvas) return;
+
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        setIsPipActive(false);
+        return;
+      }
+
+      drawPipFrame(false);
+      if (!video.srcObject) {
+        const stream = (canvas as any).captureStream(10);
+        video.srcObject = stream;
+      }
+      await video.play();
+
+      if (typeof (video as any).requestPictureInPicture === 'function') {
+        await (video as any).requestPictureInPicture();
+        setIsPipActive(true);
+      } else {
+        setPipNotice(
+          'Trình duyệt này chưa hỗ trợ Pop-up PiP tự động. Hãy mở bằng Chrome trên Android.'
+        );
+      }
+    } catch {
+      setPipNotice(
+        'Không thể mở Pop-up PiP (hãy đảm bảo bạn đã bấm trực tiếp nút và dùng trình duyệt Chrome).'
+      );
+    }
+  };
+
+  useEffect(() => {
+    const video = pipVideoRef.current;
+    if (!video) return;
+    const onLeave = () => setIsPipActive(false);
+    video.addEventListener('leavepictureinpicture', onLeave);
+    return () => video.removeEventListener('leavepictureinpicture', onLeave);
+  }, []);
+
+  // ================== DATA ACTIONS (PIN / IMPORT / EXPORT) ==================
+  const pinCurrentLocation = (kind: AlertKind, title: string, voiceText: string) => {
+    const lat = coords?.lat ?? 10.7769;
+    const lng = coords?.lng ?? 106.7009;
+    const newPt: RoadPoint = {
+      id: `pin_${Date.now()}`,
+      kind,
+      title,
+      voiceText,
+      lat,
+      lng,
+      source: 'custom',
+    };
+    setCustomPoints((prev) => [newPt, ...prev]);
+    speakVN(`Đã ghim ${title}`);
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (Array.isArray(parsed)) {
+          const valid: RoadPoint[] = parsed
+            .filter((item) => typeof item.lat === 'number' && typeof item.lng === 'number')
+            .map((item, idx) => ({
+              id: item.id || `imp_${Date.now()}_${idx}`,
+              kind: item.kind || 'speed_camera',
+              title: item.title || 'ĐIỂM CẢNH BÁO',
+              voiceText: item.voiceText || item.title || 'Chú ý phía trước',
+              lat: item.lat,
+              lng: item.lng,
+              value: item.value,
+              source: 'custom',
+            }));
+          setCustomPoints((prev) => [...valid, ...prev]);
+          alert(`Đã nạp thành công ${valid.length} điểm cảnh báo!`);
+        }
+      } catch {
+        alert('File JSON không đúng định dạng mảng tọa độ.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(customPoints, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'vietdrive-points.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // ================== RENDER ==================
+  const showAlertPopup = nearestRoadAlert && dismissedAlertId !== nearestRoadAlert.id;
+
+  return (
+    <div
+      className={`min-h-screen flex flex-col bg-neutral-950 text-white select-none transition-colors duration-200 ${
+        isOverspeed ? 'ring-8 ring-inset ring-red-600' : ''
+      }`}
+    >
+      {/* Hidden Canvas + Video phục vụ Pop-up nổi Picture-in-Picture */}
+      <canvas ref={pipCanvasRef} width={360} height={200} className="hidden" />
+      <video ref={pipVideoRef} muted playsInline className="hidden" />
+      <canvas ref={captureCanvasRef} className="hidden" />
+
+      {/* POP-UP CẢNH BÁO TỨC THÌ TRONG APP (CAMERA / CẤM RẼ / AI) */}
+      {showAlertPopup && (
+        <div className="fixed top-3 left-3 right-3 z-50 bg-red-700/95 border-2 border-white rounded-2xl p-3 shadow-2xl flex items-center justify-between gap-3 animate-bounce">
+          <div className="flex items-center gap-3">
+            <SignBadge kind={nearestRoadAlert.kind} value={nearestRoadAlert.value} size={56} />
+            <div>
+              <div className="text-lg font-black tracking-wide leading-tight">
+                {nearestRoadAlert.title}
+              </div>
+              <div className="text-sm font-bold text-yellow-200">
+                {nearestRoadAlert.distanceMeters > 0
+                  ? `Phía trước ${nearestRoadAlert.distanceMeters} mét`
+                  : 'Camera AI vừa nhận diện'}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => setDismissedAlertId(nearestRoadAlert.id)}
+            className="w-9 h-9 rounded-full bg-black/40 font-bold text-lg flex items-center justify-center"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* POP-UP QUÁ TỐC ĐỘ */}
+      {isOverspeed && !showAlertPopup && (
+        <div className="bg-red-600 text-white text-center py-2 font-black text-base tracking-wider animate-pulse">
+          ⚠ QUÁ TỐC ĐỘ (+{currentSpeed - speedLimit} km/h) — GIẢM GA!
+        </div>
+      )}
+
+      {/* TOP HEADER */}
+      <header className="px-4 py-3 bg-neutral-900 border-b border-neutral-800 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-black text-emerald-400 text-base tracking-tight">
+              VietDrive Guard
+            </span>
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300">
+              {simMode ? 'MÔ PHỎNG' : gpsAccuracy ? `GPS ±${gpsAccuracy}m` : 'GPS'}
+            </span>
+          </div>
+          <div className="text-xs text-neutral-400 truncate mt-0.5">
+            {simMode ? 'Tuyến đường giả lập (TP.HCM)' : roadName}
+          </div>
+        </div>
+
+        <button
+          onClick={toggleFloatingPip}
+          className={`px-3 py-2 rounded-xl text-xs font-extrabold shrink-0 transition ${
+            isPipActive
+              ? 'bg-emerald-600 text-white'
+              : 'bg-blue-600 hover:bg-blue-500 text-white'
+          }`}
+        >
+          {isPipActive ? 'Đang bật Pop-up' : 'Pop-up nổi (PiP)'}
+        </button>
+      </header>
+
+      {pipNotice && (
+        <div className="px-4 py-2 bg-amber-900/60 text-amber-200 text-xs text-center">
+          {pipNotice}
+        </div>
+      )}
+
+      {/* MAIN CONTENT */}
+      <main className="flex-1 overflow-y-auto p-4 pb-24 max-w-xl w-full mx-auto space-y-4">
+        {/* ========== TAB 1: HUD LÁI XE ========== */}
+        {activeTab === 'hud' && (
+          <>
+            {/* Chọn nhanh loại xe */}
+            <div className="grid grid-cols-4 gap-1.5">
+              {(Object.keys(VEHICLE_LABELS) as VehicleType[]).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setVehicle(v)}
+                  className={`py-2 px-1 rounded-xl text-[11px] font-bold border transition ${
+                    vehicle === v
+                      ? 'bg-emerald-700 border-emerald-400 text-white'
+                      : 'bg-neutral-900 border-neutral-800 text-neutral-400'
+                  }`}
+                >
+                  {VEHICLE_LABELS[v].split(' ')[0]} {v === 'moped' ? '<50' : v === 'car' ? 'tô' : v === 'motorbike' ? 'máy' : 'tải'}
+                </button>
+              ))}
+            </div>
+
+            {/* ĐỒNG HỒ HUD CHÍNH */}
+            <div
+              className={`rounded-3xl p-5 border-2 flex items-center justify-between gap-4 transition ${
+                isOverspeed
+                  ? 'bg-red-950/80 border-red-500'
+                  : 'bg-neutral-900 border-neutral-800'
+              }`}
+            >
+              <div className="flex-1 text-center">
+                <div
+                  className={`text-8xl font-black leading-none tabular-nums ${
+                    isOverspeed
+                      ? 'text-red-400'
+                      : isNearLimit
+                      ? 'text-amber-400'
+                      : 'text-emerald-400'
+                  }`}
+                >
+                  {currentSpeed}
+                </div>
+                <div className="text-neutral-400 font-bold text-sm mt-1">km/h</div>
+              </div>
+
+              <div className="flex flex-col items-center gap-2">
+                <SignBadge kind="speed_limit" value={speedLimit} size={96} />
+                <span className="text-[11px] font-semibold text-neutral-400">
+                  {validAiLimit ? 'Nguồn: Camera AI' : osmMaxSpeed ? 'Nguồn: OSM' : 'Luật TT38/2024'}
+                </span>
+              </div>
+            </div>
+
+            {/* Nút chuyển nhanh Khu dân cư / Loại đường / Giọng nói */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                onClick={() => setIsUrban((u) => !u)}
+                className={`py-3 px-2 rounded-2xl text-xs font-bold border ${
+                  isUrban
+                    ? 'bg-amber-900/40 border-amber-500 text-amber-200'
+                    : 'bg-sky-900/40 border-sky-500 text-sky-200'
+                }`}
+              >
+                {isUrban ? 'Trong KDC' : 'Ngoài KDC'}
+              </button>
+              <button
+                onClick={() => setIsDualRoad((d) => !d)}
+                className="py-3 px-2 rounded-2xl text-xs font-bold bg-neutral-900 border border-neutral-700 text-neutral-200"
+              >
+                {isDualRoad ? 'Đường đôi / ≥2 làn' : 'Đường 2 chiều'}
+              </button>
+              <button
+                onClick={() => setVoiceEnabled((v) => !v)}
+                className={`py-3 px-2 rounded-2xl text-xs font-bold border ${
+                  voiceEnabled
+                    ? 'bg-emerald-900/40 border-emerald-500 text-emerald-200'
+                    : 'bg-neutral-900 border-neutral-800 text-neutral-500'
+                }`}
+              >
+                {voiceEnabled ? 'Giọng nói: BẬT' : 'Giọng nói: TẮT'}
+              </button>
+            </div>
+
+            {/* Ghim nhanh 1 chạm trên đường */}
+            <div className="bg-neutral-900 rounded-2xl p-3 border border-neutral-800">
+              <div className="text-xs font-bold text-neutral-400 mb-2">
+                Ghim điểm cảnh báo tại vị trí hiện tại:
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  onClick={() =>
+                    pinCurrentLocation('speed_camera', 'CAMERA PHẠT NGUỘI', 'Phía trước có camera phạt nguội')
+                  }
+                  className="py-2 rounded-xl bg-blue-900/50 border border-blue-700 text-xs font-bold"
+                >
+                  + Camera
+                </button>
+                <button
+                  onClick={() =>
+                    pinCurrentLocation('no_left_turn', 'CẤM RẼ TRÁI', 'Phía trước cấm rẽ trái')
+                  }
+                  className="py-2 rounded-xl bg-red-900/50 border border-red-700 text-xs font-bold"
+                >
+                  + Cấm rẽ trái
+                </button>
+                <button
+                  onClick={() =>
+                    pinCurrentLocation('no_u_turn', 'CẤM QUAY ĐẦU', 'Phía trước cấm quay đầu')
+                  }
+                  className="py-2 rounded-xl bg-orange-900/50 border border-orange-700 text-xs font-bold"
+                >
+                  + Cấm quay đầu
+                </button>
+              </div>
+            </div>
+
+            {/* CHẾ ĐỘ MÔ PHỎNG (TEST TẠI NHÀ) */}
+            <div className="bg-neutral-900 rounded-2xl p-4 border border-indigo-800/70 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-indigo-300">
+                  Chế độ Mô phỏng (Test tại nhà)
+                </span>
+                <button
+                  onClick={() => {
+                    setSimMode((s) => !s);
+                    setSimAlert(null);
+                    setSimLimitOverride(null);
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-black ${
+                    simMode ? 'bg-indigo-500 text-white' : 'bg-neutral-800 text-neutral-400'
+                  }`}
+                >
+                  {simMode ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                </button>
+              </div>
+
+              {simMode && (
+                <div className="space-y-3 pt-1">
+                  <div>
+                    <div className="flex justify-between text-xs text-neutral-300 mb-1">
+                      <span>Kéo tốc độ giả lập:</span>
+                      <span className="font-bold text-emerald-400">{simSpeed} km/h</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={120}
+                      value={simSpeed}
+                      onChange={(e) => setSimSpeed(Number(e.target.value))}
+                      className="w-full accent-indigo-500"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      onClick={() =>
+                        setSimAlert({
+                          id: `sim_cam_${Date.now()}`,
+                          kind: 'speed_camera',
+                          title: 'CAMERA PHẠT NGUỘI',
+                          voiceText: 'Phía trước có camera phạt nguội',
+                          lat: 0,
+                          lng: 0,
+                          distanceMeters: 160,
+                          source: 'sim',
+                        })
+                      }
+                      className="py-2 px-1 rounded-xl bg-neutral-800 text-[11px] font-bold"
+                    >
+                      Test Camera
+                    </button>
+                    <button
+                      onClick={() =>
+                        setSimAlert({
+                          id: `sim_turn_${Date.now()}`,
+                          kind: 'no_left_turn',
+                          title: 'CẤM RẼ TRÁI',
+                          voiceText: 'Phía trước cấm rẽ trái',
+                          lat: 0,
+                          lng: 0,
+                          distanceMeters: 120,
+                          source: 'sim',
+                        })
+                      }
+                      className="py-2 px-1 rounded-xl bg-neutral-800 text-[11px] font-bold"
+                    >
+                      Test Cấm rẽ
+                    </button>
+                    <button
+                      onClick={() => setSimLimitOverride((prev) => (prev === 50 ? 60 : 50))}
+                      className="py-2 px-1 rounded-xl bg-neutral-800 text-[11px] font-bold"
+                    >
+                      Đổi biển 50/60
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="text-[11px] text-neutral-500 text-center">{gpsStatus}</div>
+          </>
+        )}
+
+        {/* ========== TAB 2: CAMERA AI ĐỌC BIỂN BÁO ========== */}
+        {activeTab === 'camera' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-lg">Camera AI đọc biển báo (Gemini)</h2>
+              <button
+                onClick={() => setCameraOn((c) => !c)}
+                className={`px-4 py-2 rounded-xl font-bold text-sm ${
+                  cameraOn ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'
+                }`}
+              >
+                {cameraOn ? 'Tắt Camera' : 'Bật Quét AI'}
+              </button>
+            </div>
+
+            <div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800 aspect-[4/3] flex items-center justify-center">
+              <video
+                ref={cameraVideoRef}
+                muted
+                playsInline
+                className={`w-full h-full object-cover ${cameraOn ? 'block' : 'hidden'}`}
+              />
+              {!cameraOn && (
+                <div className="text-center p-6 text-neutral-400 text-sm">
+                  Bấm <b>Bật Quét AI</b> để dùng camera sau đọc trực tiếp biển báo giới hạn tốc độ,
+                  biển cấm rẽ và khu đông dân cư theo chuẩn QCVN 41.
+                </div>
+              )}
+              <div className="absolute bottom-2 left-2 right-2 bg-black/75 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-300">
+                {aiStatus}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========== TAB 3: KHO DỮ LIỆU (IMPORT / EXPORT / OSM) ========== */}
+        {activeTab === 'data' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-lg">Kho điểm cảnh báo ({customPoints.length})</h2>
+              <div className="flex gap-2">
+                <label className="px-3 py-2 rounded-xl bg-blue-600 text-xs font-bold cursor-pointer">
+                  Nạp JSON
+                  <input type="file" accept=".json" onChange={handleImportJson} className="hidden" />
+                </label>
+                <button
+                  onClick={handleExportJson}
+                  className="px-3 py-2 rounded-xl bg-neutral-800 text-xs font-bold"
+                >
+                  Xuất JSON
+                </button>
+              </div>
+            </div>
+
+            <div className="text-xs text-neutral-400">
+              Dữ liệu bản đồ OpenStreetMap xung quanh hiện tải được: <b>{osmPoints.length} điểm</b>.
+            </div>
+
+            <div className="space-y-2">
+              {customPoints.map((pt) => (
+                <div
+                  key={pt.id}
+                  className="bg-neutral-900 border border-neutral-800 rounded-2xl p-3 flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-3">
+                    <SignBadge kind={pt.kind} value={pt.value} size={42} />
+                    <div>
+                      <div className="font-bold text-sm">{pt.title}</div>
+                      <div className="text-[11px] text-neutral-400">
+                        {pt.lat.toFixed(5)}, {pt.lng.toFixed(5)}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setCustomPoints((prev) => prev.filter((x) => x.id !== pt.id))}
+                    className="text-xs text-red-400 font-bold px-2 py-1"
+                  >
+                    Xóa
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ========== TAB 4: CÀI ĐẶT ========== */}
+        {activeTab === 'settings' && (
+          <div className="space-y-4">
+            <h2 className="font-bold text-lg">Cài đặt hệ thống</h2>
+
+            <div className="bg-neutral-900 rounded-2xl p-4 border border-neutral-800 space-y-2">
+              <div className="flex justify-between text-sm font-bold">
+                <span>Ngưỡng báo quá tốc độ:</span>
+                <span className="text-emerald-400">+{tolerance} km/h</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={10}
+                value={tolerance}
+                onChange={(e) => setTolerance(Number(e.target.value))}
+                className="w-full accent-emerald-500"
+              />
+              <div className="text-xs text-neutral-400">
+                Ví dụ: giới hạn 50 km/h, đặt +3 km/h thì chạm 54 km/h mới hú còi cảnh báo.
+              </div>
+            </div>
+
+            <div className="bg-neutral-900 rounded-2xl p-4 border border-neutral-800 space-y-2">
+              <label className="text-sm font-bold block">
+                Gemini API Key dự phòng (Tùy chọn khi chạy ngoài AI Studio)
+              </label>
+              <input
+                type="password"
+                value={customApiKey}
+                onChange={(e) => setCustomApiKey(e.target.value)}
+                placeholder="Để trống nếu đang chạy trực tiếp trong AI Studio"
+                className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="bg-neutral-900 rounded-2xl p-4 border border-neutral-800 text-xs text-neutral-400 space-y-1">
+              <div className="font-bold text-neutral-200">Mẹo sử dụng Pop-up nổi trên điện thoại:</div>
+              <div>1. Mở trang web bằng Google Chrome (qua kết nối HTTPS).</div>
+              <div>2. Bấm nút <b>Pop-up nổi (PiP)</b> ở góc trên bên phải.</div>
+              <div>3. Vuốt ra màn hình chính để mở Google Maps — ô tốc độ sẽ tự nổi góc màn hình.</div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* BOTTOM NAVIGATION */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-neutral-900 border-t border-neutral-800 grid grid-cols-4 py-2 px-1 z-40">
+        {(
+          [
+            { id: 'hud', label: 'HUD Lái Xe' },
+            { id: 'camera', label: 'Camera AI' },
+            { id: 'data', label: 'Kho Dữ Liệu' },
+            { id: 'settings', label: 'Cài Đặt' },
+          ] as { id: TabType; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`py-2 rounded-xl text-xs font-bold transition ${
+              activeTab === tab.id ? 'bg-emerald-600/20 text-emerald-400' : 'text-neutral-400'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}

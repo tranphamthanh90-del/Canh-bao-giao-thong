@@ -1,0 +1,149 @@
+package com.example.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.model.AlertKind
+import com.example.ui.theme.AmberCaution
+import com.example.ui.theme.CockpitObsidian
+import com.example.ui.theme.CockpitOutline
+import com.example.ui.theme.CockpitSurfaceHigh
+import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.CrimsonAlertBright
+import com.example.ui.theme.CrimsonAlertDark
+import com.example.ui.theme.CrimsonAlertFlash
+import com.example.ui.theme.EmeraldSafe
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.SignWhite
+import com.example.ui.theme.TextSecondary
+import com.example.viewmodel.VietDriveUiState
+
+/**
+ * Compact floating HUD displayed automatically when Android enters native Picture-in-Picture mode
+ * over Google Maps or other navigation apps.
+ */
+@Composable
+fun PipHudView(state: VietDriveUiState) {
+    val flashTransition = rememberInfiniteTransition(label = "pip_flash")
+    val flashProgress by flashTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(450),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pip_bg_lerp"
+    )
+
+    val bgColor = if (state.isOverspeed) {
+        lerp(CrimsonAlertDark, CrimsonAlertFlash, flashProgress)
+    } else {
+        CockpitObsidian
+    }
+
+    val borderColor by animateColorAsState(
+        targetValue = if (state.isOverspeed) CrimsonAlertBright else CockpitOutline,
+        label = "pip_border"
+    )
+
+    val speedColor = when {
+        state.isOverspeed -> SignWhite
+        state.isNearLimit -> AmberCaution
+        else -> EmeraldSafe
+    }
+
+    val alert = state.activeAlert
+    val bannerText = when {
+        alert != null -> {
+            val dist = if (alert.distanceMeters > 0) " • ${alert.distanceMeters}m" else ""
+            "${alert.point.title}$dist"
+        }
+        state.isOverspeed -> "QUÁ TỐC ĐỘ (+${state.currentSpeedKmh - state.speedLimitKmh} km/h)"
+        else -> "${if (state.settings.isUrban) "TRONG KDC" else "NGOÀI KDC"} • ${state.settings.vehicle.shortLabel}"
+    }
+
+    val bannerBg = if (alert != null || state.isOverspeed) CrimsonAlert else CockpitSurfaceHigh
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgColor)
+            .border(3.dp, borderColor),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = state.currentSpeedKmh.toString(),
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 46.sp,
+                    lineHeight = 46.sp,
+                    color = speedColor,
+                    maxLines = 1
+                )
+                Text(
+                    text = "km/h",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (state.isOverspeed) SignWhite else TextSecondary
+                )
+            }
+
+            SignBadge(
+                kind = AlertKind.SPEED_LIMIT,
+                value = state.speedLimitKmh,
+                size = 64.dp
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(bannerBg)
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = bannerText,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = SignWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
