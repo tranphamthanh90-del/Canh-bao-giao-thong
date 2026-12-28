@@ -349,6 +349,13 @@ private fun VietDriveAppShell(
                         VietDriveTab.SETTINGS -> SettingsScreen(
                             state = state,
                             onToleranceChange = viewModel::setTolerance,
+                            onToggleVoice = viewModel::toggleVoice,
+                            onToggleBeep = viewModel::toggleBeep,
+                            onToggleWarnNearLimit = viewModel::toggleWarnNearLimit,
+                            onVoiceRateChange = viewModel::setVoiceRate,
+                            onVoiceVolumeChange = viewModel::setVoiceVolume,
+                            onSelectVoice = viewModel::selectVoice,
+                            onTestVoice = viewModel::testVoiceAlert,
                             onEnterPipMode = handleEnterPip
                         )
                     }
@@ -385,20 +392,26 @@ private fun VietDriveTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.top_bar_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = EmeraldSafe,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("top_bar_title_text")
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = EmeraldSafe
-                    )
                     Surface(
                         color = if (state.simMode) SimIndigo.copy(alpha = 0.25f) else CockpitSurfaceHigh,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(
                             1.dp,
                             if (state.simMode) SimIndigo else CockpitOutline
@@ -413,21 +426,21 @@ private fun VietDriveTopBar(
                             text = badgeText,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (state.simMode) SignWhite else TextSecondary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
+                    Text(
+                        text = if (state.simMode) {
+                            stringResource(R.string.sim_road_label)
+                        } else {
+                            state.roadName
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Text(
-                    text = if (state.simMode) {
-                        stringResource(R.string.sim_road_label)
-                    } else {
-                        state.roadName
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
 
             Spacer(modifier = Modifier.width(8.dp))

@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">VietDrive Guard</string>
+    <string name="top_bar_title">Vietdrive Guard by Mr Thanh</string>
     <string name="tab_hud">HUD Lái Xe</string>
     <string name="tab_camera">Camera AI</string>
     <string name="tab_data">Kho Dữ Liệu</string>
@@ -51,6 +52,16 @@
     <string name="data_empty_hint">Chưa có điểm cảnh báo nào. Hãy ghim trực tiếp từ màn hình HUD hoặc nạp file JSON.</string>
     <string name="data_delete">Xóa</string>
     <string name="settings_title">Cài đặt hệ thống</string>
+    <string name="settings_voice_title">Giọng nói cảnh báo (Tiếng Việt)</string>
+    <string name="settings_voice_master">Bật giọng nói cảnh báo</string>
+    <string name="settings_voice_beep">Phát còi bíp kèm cảnh báo</string>
+    <string name="settings_voice_near_limit">Nhắc sớm khi sắp chạm giới hạn</string>
+    <string name="settings_voice_rate">Tốc độ đọc</string>
+    <string name="settings_voice_volume">Âm lượng giọng đọc</string>
+    <string name="settings_voice_picker">Chọn giọng tiếng Việt trên máy</string>
+    <string name="settings_voice_test_button">Nghe thử giọng cảnh báo</string>
+    <string name="settings_voice_missing_vi">Máy chưa có gói giọng Tiếng Việt — bấm để mở cài đặt TTS cài thêm giọng đọc.</string>
+    <string name="settings_voice_open_tts">Mở cài đặt giọng nói (TTS)</string>
     <string name="settings_tolerance_title">Ngưỡng báo quá tốc độ</string>
     <string name="settings_tolerance_hint">Ví dụ: giới hạn 50 km/h, đặt +3 km/h thì vượt 53 km/h (từ 54 km/h) mới phát cảnh báo.</string>
     <string name="settings_pip_guide_title">Hướng dẫn Pop-up nổi (Picture-in-Picture)</string>
@@ -60,12 +71,12 @@
     <string name="settings_ai_status_placeholder">Đang chạy chế độ mẫu (Chưa kích hoạt Firebase). Tính năng nhận diện biển báo bằng Gemini trên Android yêu cầu Firebase AI Logic.</string>
     <string name="about_section_title">Thông tin ứng dụng &amp; Tác giả</string>
     <string name="about_author_label">Tác giả</string>
-    <string name="about_author_value">Trần Phạm Thành</string>
+    <string name="about_author_value">Mr Thanh</string>
     <string name="about_phone_label">Số DĐ</string>
     <string name="about_phone_value">0903193990</string>
     <string name="about_version_label">Phiên bản</string>
     <string name="about_version_value">v3.9</string>
-    <string name="hud_author_footer">VietDrive Guard v3.9 • Tác giả: Trần Phạm Thành • 0903193990</string>
+    <string name="hud_author_footer">Vietdrive Guard by Mr Thanh • v3.9 • 0903193990</string>
     <string name="grant_gps_permission">Cấp quyền GPS</string>
     <string name="grant_camera_permission">Cấp quyền Camera</string>
     <string name="cd_dismiss_alert">Đóng cảnh báo</string>

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.ai.PlaceholderTrafficSignAiRepository
 import com.example.ai.TrafficSignAiRepository
 import com.example.audio.VoiceAlertManager
+import com.example.audio.VoiceEngineStatus
 import com.example.data.LocationTracker
 import com.example.data.OverpassRepository
 import com.example.data.RoadPointRepository
@@ -61,6 +62,7 @@ data class VietDriveUiState(
     // Alert dismissal & Toast/Snackbar notice
     val dismissedAlertId: String? = null,
     val bannerNotice: String? = null,
+    val voiceEngineStatus: VoiceEngineStatus = VoiceEngineStatus(),
     val nowTickMs: Long = System.currentTimeMillis()
 ) {
     val validAiLimit: Int?
@@ -131,6 +133,7 @@ class VietDriveViewModel(
     private var locationJob: Job? = null
     private var prevSpeedLimit: Int? = null
     private var lastOverspeedVoiceMs: Long = 0L
+    private var lastNearLimitVoiceMs: Long = 0L
     private var lastAlertVoiceKey: String = ""
     private var lastAlertVoiceMs: Long = 0L
     private var lastAiScanMs: Long = 0L
@@ -148,7 +151,17 @@ class VietDriveViewModel(
         viewModelScope.launch {
             prefsRepository.settingsFlow.collect { settings ->
                 _uiState.update { it.copy(settings = settings) }
+                voiceManager.applyPreferredVoice(settings.selectedVoiceName)
                 evaluateAudioTriggers()
+            }
+        }
+        viewModelScope.launch {
+            voiceManager.status.collect { voiceStatus ->
+                _uiState.update { it.copy(voiceEngineStatus = voiceStatus) }
+                val savedVoice = _uiState.value.settings.selectedVoiceName
+                if (voiceStatus.isReady && savedVoice.isNotBlank()) {
+                    voiceManager.applyPreferredVoice(savedVoice)
+                }
             }
         }
         // Lightweight 1-second clock tick for expiring temporary AI overrides & alerts
@@ -243,19 +256,91 @@ class VietDriveViewModel(
 
     // ---- Settings & Quick Toggles ----
     fun setVehicle(vehicle: VehicleType) {
-        viewModelScope.launch { prefsRepository.setVehicle(vehicle) }
+        viewModelScope.launch {
+            prefsRepository.setVehicle(vehicle)
+            speak("Chế độ ${vehicle.fullLabel}")
+        }
     }
 
     fun toggleUrban() {
-        viewModelScope.launch { prefsRepository.setUrban(!_uiState.value.settings.isUrban) }
+        val next = !_uiState.value.settings.isUrban
+        viewModelScope.launch {
+            prefsRepository.setUrban(next)
+            speak(if (next) "Trong khu đông dân cư" else "Ngoài khu đông dân cư")
+        }
     }
 
     fun toggleDualRoad() {
-        viewModelScope.launch { prefsRepository.setDualRoad(!_uiState.value.settings.isDualRoad) }
+        val next = !_uiState.value.settings.isDualRoad
+        viewModelScope.launch {
+            prefsRepository.setDualRoad(next)
+            speak(if (next) "Đường đôi nhiều làn xe" else "Đường hai chiều")
+        }
     }
 
     fun toggleVoice() {
-        viewModelScope.launch { prefsRepository.setVoiceEnabled(!_uiState.value.settings.voiceEnabled) }
+        val next = !_uiState.value.settings.voiceEnabled
+        viewModelScope.launch {
+            prefsRepository.setVoiceEnabled(next)
+            if (next) {
+                val s = _uiState.value.settings
+                voiceManager.playAlertChime(s.beepEnabled)
+                voiceManager.speakVietnamese(
+                    text = "Đã bật giọng nói cảnh báo VietDrive Guard",
+                    enabled = true,
+                    rate = s.voiceRate,
+                    volume = s.voiceVolume
+                )
+            }
+        }
+    }
+
+    fun toggleBeep() {
+        viewModelScope.launch {
+            val next = !_uiState.value.settings.beepEnabled
+            prefsRepository.setBeepEnabled(next)
+            if (next) voiceManager.playAlertChime(true)
+        }
+    }
+
+    fun toggleWarnNearLimit() {
+        viewModelScope.launch {
+            prefsRepository.setWarnNearLimitEnabled(!_uiState.value.settings.warnNearLimitEnabled)
+        }
+    }
+
+    fun setVoiceRate(rate: Float) {
+        viewModelScope.launch { prefsRepository.setVoiceRate(rate) }
+    }
+
+    fun setVoiceVolume(volume: Float) {
+        viewModelScope.launch { prefsRepository.setVoiceVolume(volume) }
+    }
+
+    fun selectVoice(voiceName: String) {
+        viewModelScope.launch {
+            prefsRepository.setSelectedVoiceName(voiceName)
+            voiceManager.applyPreferredVoice(voiceName)
+            val s = _uiState.value.settings
+            voiceManager.speakVietnamese(
+                text = "Xin chào, đây là giọng nói cảnh báo giao thông tiếng Việt",
+                enabled = true,
+                rate = s.voiceRate,
+                volume = s.voiceVolume
+            )
+        }
+    }
+
+    fun testVoiceAlert() {
+        val state = _uiState.value
+        val s = state.settings
+        voiceManager.playAlertChime(s.beepEnabled)
+        voiceManager.speakVietnamese(
+            text = "VietDrive Guard sẵn sàng. Phía trước có đèn xanh đèn đỏ và camera phạt nguội, tốc độ giới hạn ${state.speedLimitKmh} ki lô mét trên giờ.",
+            enabled = true,
+            rate = s.voiceRate,
+            volume = s.voiceVolume
+        )
     }
 
     fun setTolerance(kmh: Int) {
@@ -332,7 +417,7 @@ class VietDriveViewModel(
         viewModelScope.launch {
             pointRepository.addPoint(newPoint)
             _uiState.update { it.copy(bannerNotice = "Đã ghim: $title") }
-            voiceManager.speakVietnamese("Đã ghim $title", _uiState.value.settings.voiceEnabled)
+            speak("Đã ghim $title")
         }
     }
 
@@ -553,38 +638,53 @@ class VietDriveViewModel(
     }
 
     // ---- Audio & Voice Triggers with Cooldown ----
+    private fun speak(text: String) {
+        val s = _uiState.value.settings
+        voiceManager.speakVietnamese(
+            text = text,
+            enabled = s.voiceEnabled,
+            rate = s.voiceRate,
+            volume = s.voiceVolume
+        )
+    }
+
     private fun evaluateAudioTriggers() {
         val state = _uiState.value
-        val voiceEnabled = state.settings.voiceEnabled
+        val s = state.settings
         val limit = state.speedLimitKmh
         val now = System.currentTimeMillis()
 
         // 1. Speed limit changed announcement
         if (prevSpeedLimit != null && prevSpeedLimit != limit) {
-            voiceManager.speakVietnamese("Tốc độ giới hạn $limit", voiceEnabled)
+            speak("Tốc độ giới hạn $limit ki lô mét trên giờ")
         }
         prevSpeedLimit = limit
 
         // 2. Overspeed alarm (6s cooldown)
         if (state.isOverspeed && now - lastOverspeedVoiceMs > 6_000L) {
             lastOverspeedVoiceMs = now
-            voiceManager.playOverspeedBeep()
-            voiceManager.speakVietnamese("Bạn đang chạy quá tốc độ giới hạn $limit", voiceEnabled)
+            voiceManager.playOverspeedBeep(s.beepEnabled)
+            speak("Cảnh báo! Bạn đang chạy quá tốc độ giới hạn $limit")
+        } else if (state.isNearLimit && s.warnNearLimitEnabled && now - lastNearLimitVoiceMs > 12_000L) {
+            // 3. Early near-limit warning (12s cooldown)
+            lastNearLimitVoiceMs = now
+            speak("Chú ý, sắp đạt tốc độ giới hạn $limit")
         }
 
-        // 3. Road / Camera / AI alert (15s per-point cooldown)
+        // 4. Road / Camera / Traffic Light / Prohibition / AI alert (15s per-point cooldown)
         val alert = state.activeAlert
         if (alert != null) {
             if (lastAlertVoiceKey != alert.point.id || now - lastAlertVoiceMs > 15_000L) {
                 lastAlertVoiceKey = alert.point.id
                 lastAlertVoiceMs = now
                 _uiState.update { it.copy(dismissedAlertId = null) }
+                voiceManager.playAlertChime(s.beepEnabled)
                 val distSuffix = if (alert.distanceMeters > 0) {
                     ", cách ${alert.distanceMeters} mét"
                 } else {
                     ""
                 }
-                voiceManager.speakVietnamese("${alert.point.voiceText}$distSuffix", voiceEnabled)
+                speak("${alert.point.voiceText}$distSuffix")
             }
         }
     }
