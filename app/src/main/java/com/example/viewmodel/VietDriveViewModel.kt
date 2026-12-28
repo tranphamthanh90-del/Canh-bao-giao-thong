@@ -283,6 +283,7 @@ class VietDriveViewModel(
         viewModelScope.launch {
             prefsRepository.setVoiceEnabled(next)
             if (next) {
+                voiceManager.ensureInitialized()
                 val s = _uiState.value.settings
                 voiceManager.playAlertChime(s.beepEnabled)
                 voiceManager.speakVietnamese(
@@ -291,6 +292,11 @@ class VietDriveViewModel(
                     rate = s.voiceRate,
                     volume = s.voiceVolume
                 )
+                if (voiceManager.isMediaVolumeMuted()) {
+                    _uiState.update {
+                        it.copy(bannerNotice = "Âm lượng Media đang ở 0% — Hãy tăng âm lượng để nghe giọng cảnh báo.")
+                    }
+                }
             }
         }
     }
@@ -334,13 +340,26 @@ class VietDriveViewModel(
     fun testVoiceAlert() {
         val state = _uiState.value
         val s = state.settings
+        voiceManager.ensureInitialized()
+        if (voiceManager.isMediaVolumeMuted()) {
+            _uiState.update {
+                it.copy(bannerNotice = "Âm lượng Media điện thoại đang tắt (0%). Hãy bấm nút tăng âm lượng!")
+            }
+        }
         voiceManager.playAlertChime(s.beepEnabled)
-        voiceManager.speakVietnamese(
+        val spoken = voiceManager.speakVietnamese(
             text = "VietDrive Guard sẵn sàng. Phía trước có đèn xanh đèn đỏ và camera phạt nguội, tốc độ giới hạn ${state.speedLimitKmh} ki lô mét trên giờ.",
             enabled = true,
             rate = s.voiceRate,
             volume = s.voiceVolume
         )
+        if (!spoken && !state.voiceEngineStatus.isReady) {
+            _uiState.update {
+                it.copy(
+                    bannerNotice = "Đang kết nối bộ đọc giọng nói... Nếu chưa nghe thấy, hãy bấm Cài giọng Tiếng Việt bên dưới."
+                )
+            }
+        }
     }
 
     fun setTolerance(kmh: Int) {
@@ -365,29 +384,62 @@ class VietDriveViewModel(
         evaluateAudioTriggers()
     }
 
-    fun triggerSimAlert(kind: AlertKind, distanceMeters: Int = 150) {
+    fun triggerSimAlert(kind: AlertKind, distanceMeters: Int = 150, speedValue: Int? = null) {
+        val resolvedValue = if (kind == AlertKind.SPEED_LIMIT) (speedValue ?: 60) else speedValue
+        val resolvedTitle = if (kind == AlertKind.SPEED_LIMIT && resolvedValue != null) {
+            "GIỚI HẠN TỐC ĐỘ $resolvedValue KM/H"
+        } else {
+            kind.defaultTitle
+        }
+        val resolvedVoice = if (kind == AlertKind.SPEED_LIMIT && resolvedValue != null) {
+            "Phía trước biển báo giới hạn tốc độ $resolvedValue ki lô mét trên giờ"
+        } else {
+            kind.defaultVoiceText
+        }
+
+        if (kind == AlertKind.RESIDENTIAL_START) {
+            viewModelScope.launch { prefsRepository.setUrban(true) }
+        } else if (kind == AlertKind.RESIDENTIAL_END) {
+            viewModelScope.launch { prefsRepository.setUrban(false) }
+        }
+
         val alert = ActiveAlert(
             point = RoadPoint(
-                id = "sim_${kind.id}_${System.currentTimeMillis()}",
+                id = "sim_${kind.id}_${resolvedValue ?: 0}_${System.currentTimeMillis()}",
                 kind = kind,
-                title = kind.defaultTitle,
-                voiceText = kind.defaultVoiceText,
+                title = resolvedTitle,
+                voiceText = resolvedVoice,
                 lat = 0.0,
                 lng = 0.0,
+                value = resolvedValue,
                 source = PointSource.SIM
             ),
             distanceMeters = distanceMeters
         )
-        _uiState.update { it.copy(simAlert = alert, dismissedAlertId = null) }
+        _uiState.update {
+            it.copy(
+                simAlert = alert,
+                simLimitOverride = if (kind == AlertKind.SPEED_LIMIT && resolvedValue != null) {
+                    resolvedValue
+                } else {
+                    it.simLimitOverride
+                },
+                dismissedAlertId = null
+            )
+        }
         evaluateAudioTriggers()
     }
 
     fun toggleSimLimitOverride() {
-        _uiState.update {
-            val next = if (it.simLimitOverride == 50) 60 else 50
-            it.copy(simLimitOverride = next)
-        }
-        evaluateAudioTriggers()
+        val standardLimits = listOf(40, 50, 60, 70, 80, 90)
+        val current = _uiState.value.simLimitOverride
+        val nextIndex = current?.let { (standardLimits.indexOf(it) + 1) % standardLimits.size } ?: 1
+        val nextLimit = standardLimits[nextIndex]
+        triggerSimAlert(
+            kind = AlertKind.SPEED_LIMIT,
+            distanceMeters = 120,
+            speedValue = nextLimit
+        )
     }
 
     // ---- Alerts & Pinning ----
@@ -428,9 +480,15 @@ class VietDriveViewModel(
         lng: Double,
         speedValue: Int?
     ) {
-        val cleanTitle = title.trim().uppercase().ifEmpty { kind.defaultTitle }
+        val rawTitle = title.trim().uppercase()
+        val cleanTitle = when {
+            kind == AlertKind.SPEED_LIMIT && (rawTitle.isEmpty() || rawTitle == kind.defaultTitle) ->
+                "GIỚI HẠN TỐC ĐỘ ${speedValue ?: 50} KM/H"
+            rawTitle.isNotEmpty() -> rawTitle
+            else -> kind.defaultTitle
+        }
         val voiceText = when (kind) {
-            AlertKind.SPEED_LIMIT -> "Phía trước giới hạn tốc độ ${speedValue ?: 50}"
+            AlertKind.SPEED_LIMIT -> "Phía trước giới hạn tốc độ ${speedValue ?: 50} ki lô mét trên giờ"
             AlertKind.CUSTOM -> "Chú ý phía trước, $cleanTitle"
             else -> kind.defaultVoiceText
         }
@@ -567,18 +625,46 @@ class VietDriveViewModel(
 
                         "residential_start" -> {
                             prefsRepository.setUrban(true)
-                            voiceManager.speakVietnamese(
-                                "Bắt đầu khu đông dân cư",
-                                _uiState.value.settings.voiceEnabled
+                            val gps = _uiState.value.gpsReading
+                            val alert = ActiveAlert(
+                                point = RoadPoint(
+                                    id = "ai_res_in_$now",
+                                    kind = AlertKind.RESIDENTIAL_START,
+                                    title = "${prefix}${AlertKind.RESIDENTIAL_START.defaultTitle}",
+                                    voiceText = AlertKind.RESIDENTIAL_START.defaultVoiceText,
+                                    lat = gps?.lat ?: 0.0,
+                                    lng = gps?.lng ?: 0.0,
+                                    source = PointSource.AI
+                                ),
+                                distanceMeters = 0,
+                                detectedAtMs = now
                             )
+                            _uiState.update {
+                                it.copy(aiAlert = alert, dismissedAlertId = null, nowTickMs = now)
+                            }
+                            evaluateAudioTriggers()
                         }
 
                         "residential_end" -> {
                             prefsRepository.setUrban(false)
-                            voiceManager.speakVietnamese(
-                                "Hết khu đông dân cư",
-                                _uiState.value.settings.voiceEnabled
+                            val gps = _uiState.value.gpsReading
+                            val alert = ActiveAlert(
+                                point = RoadPoint(
+                                    id = "ai_res_out_$now",
+                                    kind = AlertKind.RESIDENTIAL_END,
+                                    title = "${prefix}${AlertKind.RESIDENTIAL_END.defaultTitle}",
+                                    voiceText = AlertKind.RESIDENTIAL_END.defaultVoiceText,
+                                    lat = gps?.lat ?: 0.0,
+                                    lng = gps?.lng ?: 0.0,
+                                    source = PointSource.AI
+                                ),
+                                distanceMeters = 0,
+                                detectedAtMs = now
                             )
+                            _uiState.update {
+                                it.copy(aiAlert = alert, dismissedAlertId = null, nowTickMs = now)
+                            }
+                            evaluateAudioTriggers()
                         }
 
                         else -> {

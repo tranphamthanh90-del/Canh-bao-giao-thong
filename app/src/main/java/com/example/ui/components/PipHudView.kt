@@ -122,11 +122,20 @@ fun PipHudView(state: VietDriveUiState) {
                 )
             }
 
-            SignBadge(
-                kind = AlertKind.SPEED_LIMIT,
-                value = state.speedLimitKmh,
-                size = 64.dp
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                SignBadge(
+                    kind = AlertKind.SPEED_LIMIT,
+                    value = state.speedLimitKmh,
+                    size = 58.dp
+                )
+                SignBadge(
+                    kind = if (state.settings.isUrban) AlertKind.RESIDENTIAL_START else AlertKind.RESIDENTIAL_END,
+                    size = 46.dp
+                )
+            }
         }
 
         Box(

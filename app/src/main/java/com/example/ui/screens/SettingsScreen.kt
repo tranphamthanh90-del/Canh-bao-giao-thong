@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -130,6 +131,30 @@ fun SettingsScreen(
                         )
                     }
 
+                    // Live TTS engine diagnostic status badge
+                    val voiceStatus = state.voiceEngineStatus
+                    val statusTint = when {
+                        voiceStatus.isReady && voiceStatus.hasVietnameseVoice -> EmeraldSafe
+                        voiceStatus.engineError -> AmberCaution
+                        else -> TelemetryCyan
+                    }
+                    Surface(
+                        color = statusTint.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, statusTint.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_voice_status_badge")
+                    ) {
+                        Text(
+                            text = voiceStatus.statusLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = statusTint,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+
                     VoiceSwitchRow(
                         label = stringResource(R.string.settings_voice_master),
                         checked = state.settings.voiceEnabled,
@@ -235,7 +260,9 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                    } else if (state.voiceEngineStatus.isReady && !state.voiceEngineStatus.hasVietnameseVoice) {
+                    } else if (state.voiceEngineStatus.engineError ||
+                        (state.voiceEngineStatus.isReady && !state.voiceEngineStatus.hasVietnameseVoice)
+                    ) {
                         Surface(
                             color = AmberCautionDeep,
                             shape = RoundedCornerShape(12.dp),
@@ -247,10 +274,34 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = stringResource(R.string.settings_voice_missing_vi),
+                                    text = if (state.voiceEngineStatus.engineError) {
+                                        stringResource(R.string.settings_voice_engine_error)
+                                    } else {
+                                        stringResource(R.string.settings_voice_missing_vi)
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = AmberOnContainer
                                 )
+                                OutlinedButton(
+                                    onClick = {
+                                        val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+                                        val opened = runCatching {
+                                            ttsContext.startActivity(installIntent)
+                                            true
+                                        }.getOrDefault(false)
+                                        if (!opened) {
+                                            runCatching {
+                                                ttsContext.startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_install_vi_tts_button")
+                                ) {
+                                    Text(stringResource(R.string.settings_voice_install_vi), color = TextPrimary)
+                                }
                                 OutlinedButton(
                                     onClick = {
                                         val ttsSettingsIntent = Intent("com.android.settings.TTS_SETTINGS")
@@ -259,6 +310,7 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 48.dp)
+                                        .testTag("settings_open_tts_button")
                                 ) {
                                     Text(stringResource(R.string.settings_voice_open_tts), color = TextPrimary)
                                 }

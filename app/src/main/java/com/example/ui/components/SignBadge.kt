@@ -38,7 +38,9 @@ fun SignBadge(
     modifier: Modifier = Modifier
 ) {
     val desc = contentDesc ?: when (kind) {
-        AlertKind.SPEED_LIMIT -> "Biển giới hạn tốc độ ${value ?: 50} km/h"
+        AlertKind.SPEED_LIMIT -> "Biển báo giới hạn tốc độ ${value ?: 50} km/h P.127"
+        AlertKind.RESIDENTIAL_START -> "Biển báo bắt đầu khu đông dân cư R.420"
+        AlertKind.RESIDENTIAL_END -> "Biển báo hết khu đông dân cư R.421"
         AlertKind.SPEED_CAMERA -> "Biển báo camera phạt nguội"
         AlertKind.TRAFFIC_LIGHT -> "Biển cảnh báo đèn tín hiệu giao thông"
         AlertKind.NO_OVERTAKING -> "Biển cấm vượt P.125"
@@ -78,6 +80,117 @@ fun SignBadge(
                     color = SignBlack,
                     maxLines = 1
                 )
+            }
+
+            // QCVN 41 R.420 (Bắt đầu khu đông dân cư) & R.421 (Hết khu đông dân cư)
+            AlertKind.RESIDENTIAL_START, AlertKind.RESIDENTIAL_END -> {
+                val isEnd = kind == AlertKind.RESIDENTIAL_END
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    val padX = w * 0.04f
+                    val padY = h * 0.14f
+                    val rectW = w - padX * 2f
+                    val rectH = h - padY * 2f
+                    val corner = CornerRadius(w * 0.08f, w * 0.08f)
+
+                    // White rectangular sign background with crisp black QCVN 41 border
+                    drawRoundRect(
+                        color = SignWhite,
+                        topLeft = Offset(padX, padY),
+                        size = Size(rectW, rectH),
+                        cornerRadius = corner
+                    )
+                    drawRoundRect(
+                        color = SignBlack,
+                        topLeft = Offset(padX, padY),
+                        size = Size(rectW, rectH),
+                        cornerRadius = corner,
+                        style = Stroke(width = w * 0.055f)
+                    )
+
+                    val baseY = padY + rectH * 0.84f
+
+                    // Ground line
+                    drawLine(
+                        color = SignBlack,
+                        start = Offset(padX + rectW * 0.08f, baseY),
+                        end = Offset(padX + rectW * 0.92f, baseY),
+                        strokeWidth = w * 0.035f
+                    )
+
+                    // Left pitched-roof house
+                    val house1Roof = Path().apply {
+                        moveTo(padX + rectW * 0.10f, baseY - rectH * 0.34f)
+                        lineTo(padX + rectW * 0.23f, baseY - rectH * 0.56f)
+                        lineTo(padX + rectW * 0.36f, baseY - rectH * 0.34f)
+                        close()
+                    }
+                    drawPath(house1Roof, color = SignBlack)
+                    drawRect(
+                        color = SignBlack,
+                        topLeft = Offset(padX + rectW * 0.13f, baseY - rectH * 0.35f),
+                        size = Size(rectW * 0.20f, rectH * 0.35f)
+                    )
+                    // House window
+                    drawRect(
+                        color = SignWhite,
+                        topLeft = Offset(padX + rectW * 0.19f, baseY - rectH * 0.25f),
+                        size = Size(rectW * 0.08f, rectH * 0.11f)
+                    )
+
+                    // Center tall urban apartment block
+                    drawRect(
+                        color = SignBlack,
+                        topLeft = Offset(padX + rectW * 0.39f, baseY - rectH * 0.66f),
+                        size = Size(rectW * 0.24f, rectH * 0.66f)
+                    )
+                    // Apartment windows (2x3 grid)
+                    val winW = rectW * 0.055f
+                    val winH = rectH * 0.10f
+                    for (row in 0..2) {
+                        for (col in 0..1) {
+                            drawRect(
+                                color = SignWhite,
+                                topLeft = Offset(
+                                    padX + rectW * (0.435f + col * 0.095f),
+                                    baseY - rectH * (0.58f - row * 0.18f)
+                                ),
+                                size = Size(winW, winH)
+                            )
+                        }
+                    }
+
+                    // Right medium building + small tree
+                    drawRect(
+                        color = SignBlack,
+                        topLeft = Offset(padX + rectW * 0.66f, baseY - rectH * 0.45f),
+                        size = Size(rectW * 0.18f, rectH * 0.45f)
+                    )
+                    val house2Roof = Path().apply {
+                        moveTo(padX + rectW * 0.64f, baseY - rectH * 0.44f)
+                        lineTo(padX + rectW * 0.75f, baseY - rectH * 0.60f)
+                        lineTo(padX + rectW * 0.86f, baseY - rectH * 0.44f)
+                        close()
+                    }
+                    drawPath(house2Roof, color = SignBlack)
+                    drawRect(
+                        color = SignWhite,
+                        topLeft = Offset(padX + rectW * 0.72f, baseY - rectH * 0.32f),
+                        size = Size(rectW * 0.06f, rectH * 0.10f)
+                    )
+
+                    // R.421 red diagonal end-of-zone stripe
+                    if (isEnd) {
+                        drawLine(
+                            color = SignRed,
+                            start = Offset(padX + rectW * 0.10f, padY + rectH * 0.90f),
+                            end = Offset(padX + rectW * 0.90f, padY + rectH * 0.10f),
+                            strokeWidth = w * 0.11f,
+                            cap = StrokeCap.Butt
+                        )
+                    }
+                }
             }
 
             AlertKind.SPEED_CAMERA -> {

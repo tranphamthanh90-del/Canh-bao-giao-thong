@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -44,8 +45,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,7 +104,7 @@ fun HudScreen(
     onToggleUrban: () -> Unit,
     onToggleDualRoad: () -> Unit,
     onToggleVoice: () -> Unit,
-    onPinLocation: (AlertKind, String, String) -> Unit,
+    onPinLocation: (AlertKind, String, String, Int?) -> Unit,
     onToggleSimMode: () -> Unit,
     onSimSpeedChange: (Int) -> Unit,
     onSimAlert: (AlertKind, Int) -> Unit,
@@ -107,6 +112,7 @@ fun HudScreen(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    var showSpeedPinDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -216,8 +222,11 @@ fun HudScreen(
                 }
             }
 
-            // 2. Hero Cockpit Speedometer HUD Card
-            CockpitSpeedometerCard(state = state)
+            // 2. Hero Cockpit Speedometer HUD Card (with live P.127 Speed Limit & R.420/R.421 Residential Sign)
+            CockpitSpeedometerCard(
+                state = state,
+                onToggleUrban = onToggleUrban
+            )
 
             // 3. Quick Environment Controls (Urban / Road Type / Voice)
             Row(
@@ -310,6 +319,53 @@ fun HudScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PinActionButton(
+                            text = stringResource(R.string.pin_speed_limit),
+                            containerColor = CrimsonAlertDeep,
+                            borderColor = CrimsonAlert,
+                            onClick = { showSpeedPinDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pin_speed_limit_button")
+                        )
+                        PinActionButton(
+                            text = stringResource(R.string.pin_residential_start),
+                            containerColor = AmberCautionDeep,
+                            borderColor = AmberCaution,
+                            onClick = {
+                                onPinLocation(
+                                    AlertKind.RESIDENTIAL_START,
+                                    AlertKind.RESIDENTIAL_START.defaultTitle,
+                                    AlertKind.RESIDENTIAL_START.defaultVoiceText,
+                                    null
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pin_residential_start_button")
+                        )
+                        PinActionButton(
+                            text = stringResource(R.string.pin_residential_end),
+                            containerColor = EmeraldSafeDeep,
+                            borderColor = EmeraldSafe,
+                            onClick = {
+                                onPinLocation(
+                                    AlertKind.RESIDENTIAL_END,
+                                    AlertKind.RESIDENTIAL_END.defaultTitle,
+                                    AlertKind.RESIDENTIAL_END.defaultVoiceText,
+                                    null
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pin_residential_end_button")
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PinActionButton(
                             text = stringResource(R.string.pin_camera),
                             containerColor = TelemetryCyanDeep,
                             borderColor = TelemetryBlue,
@@ -317,7 +373,8 @@ fun HudScreen(
                                 onPinLocation(
                                     AlertKind.SPEED_CAMERA,
                                     AlertKind.SPEED_CAMERA.defaultTitle,
-                                    AlertKind.SPEED_CAMERA.defaultVoiceText
+                                    AlertKind.SPEED_CAMERA.defaultVoiceText,
+                                    null
                                 )
                             },
                             modifier = Modifier
@@ -332,7 +389,8 @@ fun HudScreen(
                                 onPinLocation(
                                     AlertKind.TRAFFIC_LIGHT,
                                     AlertKind.TRAFFIC_LIGHT.defaultTitle,
-                                    AlertKind.TRAFFIC_LIGHT.defaultVoiceText
+                                    AlertKind.TRAFFIC_LIGHT.defaultVoiceText,
+                                    null
                                 )
                             },
                             modifier = Modifier
@@ -347,7 +405,8 @@ fun HudScreen(
                                 onPinLocation(
                                     AlertKind.NO_OVERTAKING,
                                     AlertKind.NO_OVERTAKING.defaultTitle,
-                                    AlertKind.NO_OVERTAKING.defaultVoiceText
+                                    AlertKind.NO_OVERTAKING.defaultVoiceText,
+                                    null
                                 )
                             },
                             modifier = Modifier
@@ -368,7 +427,8 @@ fun HudScreen(
                                 onPinLocation(
                                     AlertKind.NO_STOPPING,
                                     AlertKind.NO_STOPPING.defaultTitle,
-                                    AlertKind.NO_STOPPING.defaultVoiceText
+                                    AlertKind.NO_STOPPING.defaultVoiceText,
+                                    null
                                 )
                             },
                             modifier = Modifier
@@ -383,7 +443,8 @@ fun HudScreen(
                                 onPinLocation(
                                     AlertKind.NO_PARKING,
                                     AlertKind.NO_PARKING.defaultTitle,
-                                    AlertKind.NO_PARKING.defaultVoiceText
+                                    AlertKind.NO_PARKING.defaultVoiceText,
+                                    null
                                 )
                             },
                             modifier = Modifier
@@ -398,7 +459,8 @@ fun HudScreen(
                                 onPinLocation(
                                     AlertKind.NO_LEFT_TURN,
                                     AlertKind.NO_LEFT_TURN.defaultTitle,
-                                    AlertKind.NO_LEFT_TURN.defaultVoiceText
+                                    AlertKind.NO_LEFT_TURN.defaultVoiceText,
+                                    null
                                 )
                             },
                             modifier = Modifier
@@ -419,7 +481,8 @@ fun HudScreen(
                                 onPinLocation(
                                     AlertKind.NO_U_TURN,
                                     AlertKind.NO_U_TURN.defaultTitle,
-                                    AlertKind.NO_U_TURN.defaultVoiceText
+                                    AlertKind.NO_U_TURN.defaultVoiceText,
+                                    null
                                 )
                             },
                             modifier = Modifier
@@ -434,7 +497,8 @@ fun HudScreen(
                                 onPinLocation(
                                     AlertKind.NO_ENTRY,
                                     AlertKind.NO_ENTRY.defaultTitle,
-                                    AlertKind.NO_ENTRY.defaultVoiceText
+                                    AlertKind.NO_ENTRY.defaultVoiceText,
+                                    null
                                 )
                             },
                             modifier = Modifier
@@ -530,6 +594,33 @@ fun HudScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 SimActionButton(
+                                    text = stringResource(R.string.sim_test_residential_in),
+                                    onClick = { onSimAlert(AlertKind.RESIDENTIAL_START, 150) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("sim_residential_in_button")
+                                )
+                                SimActionButton(
+                                    text = stringResource(R.string.sim_test_residential_out),
+                                    onClick = { onSimAlert(AlertKind.RESIDENTIAL_END, 150) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("sim_residential_out_button")
+                                )
+                                SimActionButton(
+                                    text = stringResource(R.string.sim_test_speed_limit),
+                                    onClick = onSimToggleLimit,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("sim_limit_button")
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SimActionButton(
                                     text = stringResource(R.string.sim_test_camera),
                                     onClick = { onSimAlert(AlertKind.SPEED_CAMERA, 160) },
                                     modifier = Modifier
@@ -571,11 +662,11 @@ fun HudScreen(
                                         .testTag("sim_no_parking_button")
                                 )
                                 SimActionButton(
-                                    text = stringResource(R.string.sim_toggle_limit),
-                                    onClick = onSimToggleLimit,
+                                    text = stringResource(R.string.sim_test_no_left),
+                                    onClick = { onSimAlert(AlertKind.NO_LEFT_TURN, 90) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("sim_limit_button")
+                                        .testTag("sim_no_left_button")
                                 )
                             }
                         }
@@ -607,10 +698,87 @@ fun HudScreen(
             }
         }
     }
+
+    if (showSpeedPinDialog) {
+        SpeedLimitPinDialog(
+            onDismiss = { showSpeedPinDialog = false },
+            onSelectSpeed = { speedKmh ->
+                showSpeedPinDialog = false
+                onPinLocation(
+                    AlertKind.SPEED_LIMIT,
+                    "GIỚI HẠN TỐC ĐỘ $speedKmh KM/H",
+                    "Phía trước biển báo giới hạn tốc độ $speedKmh ki lô mét trên giờ",
+                    speedKmh
+                )
+            }
+        )
+    }
 }
 
 @Composable
-private fun CockpitSpeedometerCard(state: VietDriveUiState) {
+private fun SpeedLimitPinDialog(
+    onDismiss: () -> Unit,
+    onSelectSpeed: (Int) -> Unit
+) {
+    val speedOptions = listOf(40, 50, 60, 70, 80, 90, 100, 120)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CockpitSurface,
+        title = {
+            Text(
+                text = stringResource(R.string.pin_speed_dialog_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                speedOptions.chunked(4).forEach { rowValues ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowValues.forEach { spd ->
+                            Surface(
+                                onClick = { onSelectSpeed(spd) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = CockpitSurfaceHigh,
+                                border = BorderStroke(1.dp, CockpitOutline),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 64.dp)
+                                    .testTag("pin_speed_option_$spd")
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    SignBadge(
+                                        kind = AlertKind.SPEED_LIMIT,
+                                        value = spd,
+                                        size = 48.dp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Đóng", color = TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun CockpitSpeedometerCard(
+    state: VietDriveUiState,
+    onToggleUrban: () -> Unit
+) {
     val speedColor by animateColorAsState(
         targetValue = when {
             state.isOverspeed -> CrimsonAlert
@@ -715,16 +883,16 @@ private fun CockpitSpeedometerCard(state: VietDriveUiState) {
                     }
                 }
 
-                // Speed limit sign + data source badge
+                // Right sign stack: P.127 Speed Limit Sign + R.420/R.421 Residential Zone Sign
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(start = 12.dp)
+                    modifier = Modifier.padding(start = 10.dp)
                 ) {
                     SignBadge(
                         kind = AlertKind.SPEED_LIMIT,
                         value = state.speedLimitKmh,
-                        size = 100.dp,
+                        size = 92.dp,
                         contentDesc = stringResource(R.string.cd_speed_sign),
                         modifier = Modifier.testTag("hud_speed_limit_sign")
                     )
@@ -733,13 +901,53 @@ private fun CockpitSpeedometerCard(state: VietDriveUiState) {
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(CockpitSurfaceHigh)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = state.limitSourceLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
+                    }
+
+                    // Live QCVN 41 R.420 / R.421 Residential Zone Road Sign (clickable to toggle)
+                    Surface(
+                        onClick = onToggleUrban,
+                        color = if (state.settings.isUrban) AmberCautionDeep else TelemetryCyanDeep,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (state.settings.isUrban) AmberCaution else TelemetryCyan
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("hud_residential_zone_sign")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            SignBadge(
+                                kind = if (state.settings.isUrban) {
+                                    AlertKind.RESIDENTIAL_START
+                                } else {
+                                    AlertKind.RESIDENTIAL_END
+                                },
+                                size = 38.dp
+                            )
+                            Text(
+                                text = if (state.settings.isUrban) {
+                                    stringResource(R.string.hud_residential_in)
+                                } else {
+                                    stringResource(R.string.hud_residential_out)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (state.settings.isUrban) AmberOnContainer else TelemetryCyan,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }

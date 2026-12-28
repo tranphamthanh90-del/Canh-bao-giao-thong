@@ -85,6 +85,18 @@ enum class AlertKind(
         defaultTitle = "GIỚI HẠN TỐC ĐỘ",
         defaultVoiceText = "Chú ý biển báo giới hạn tốc độ"
     ),
+    RESIDENTIAL_START(
+        id = "residential_start",
+        shortLabel = "Vào khu dân cư",
+        defaultTitle = "BẮT ĐẦU KHU ĐÔNG DÂN CƯ",
+        defaultVoiceText = "Bắt đầu khu đông dân cư, chú ý giảm tốc độ"
+    ),
+    RESIDENTIAL_END(
+        id = "residential_end",
+        shortLabel = "Hết khu dân cư",
+        defaultTitle = "HẾT KHU ĐÔNG DÂN CƯ",
+        defaultVoiceText = "Hết khu đông dân cư"
+    ),
     CUSTOM(
         id = "custom",
         shortLabel = "Khác",

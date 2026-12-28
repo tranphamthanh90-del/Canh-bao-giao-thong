@@ -315,12 +315,12 @@ private fun VietDriveAppShell(
                             onToggleUrban = viewModel::toggleUrban,
                             onToggleDualRoad = viewModel::toggleDualRoad,
                             onToggleVoice = viewModel::toggleVoice,
-                            onPinLocation = { kind, title, voice ->
-                                viewModel.pinCurrentLocation(kind, title, voice)
+                            onPinLocation = { kind, title, voice, value ->
+                                viewModel.pinCurrentLocation(kind, title, voice, value)
                             },
                             onToggleSimMode = viewModel::toggleSimMode,
                             onSimSpeedChange = viewModel::setSimSpeed,
-                            onSimAlert = viewModel::triggerSimAlert,
+                            onSimAlert = { kind, dist -> viewModel.triggerSimAlert(kind, dist) },
                             onSimToggleLimit = viewModel::toggleSimLimitOverride
                         )
 

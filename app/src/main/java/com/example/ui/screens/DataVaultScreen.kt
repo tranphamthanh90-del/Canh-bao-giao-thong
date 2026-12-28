@@ -311,6 +311,9 @@ private fun AddRoadPointDialog(
     var speedText by remember { mutableStateOf("50") }
 
     val selectableKinds = listOf(
+        AlertKind.SPEED_LIMIT,
+        AlertKind.RESIDENTIAL_START,
+        AlertKind.RESIDENTIAL_END,
         AlertKind.SPEED_CAMERA,
         AlertKind.TRAFFIC_LIGHT,
         AlertKind.NO_OVERTAKING,
@@ -319,8 +322,7 @@ private fun AddRoadPointDialog(
         AlertKind.NO_LEFT_TURN,
         AlertKind.NO_RIGHT_TURN,
         AlertKind.NO_U_TURN,
-        AlertKind.NO_ENTRY,
-        AlertKind.SPEED_LIMIT
+        AlertKind.NO_ENTRY
     )
 
     AlertDialog(
@@ -373,6 +375,21 @@ private fun AddRoadPointDialog(
                 )
 
                 if (selectedKind == AlertKind.SPEED_LIMIT) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(40, 50, 60, 70, 80, 90, 100, 120).forEach { spd ->
+                            FilterChip(
+                                selected = speedText == spd.toString(),
+                                onClick = {
+                                    speedText = spd.toString()
+                                    title = "GIỚI HẠN TỐC ĐỘ $spd KM/H"
+                                },
+                                label = { Text("$spd km/h") }
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = speedText,
                         onValueChange = { speedText = it.filter { c -> c.isDigit() } },

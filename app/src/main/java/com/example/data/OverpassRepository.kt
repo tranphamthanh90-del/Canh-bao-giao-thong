@@ -45,6 +45,7 @@ class OverpassRepository {
                   node(around:600,$lat,$lng)["highway"="speed_camera"];
                   node(around:600,$lat,$lng)["enforcement"];
                   node(around:350,$lat,$lng)["highway"="traffic_signals"];
+                  node(around:450,$lat,$lng)["traffic_sign"~"city_limit|maxspeed"];
                   way(around:250,$lat,$lng)["overtaking"="no"];
                   way(around:250,$lat,$lng)["parking:both"~"no|no_stopping"];
                   way(around:250,$lat,$lng)["parking:right"~"no|no_stopping"];
@@ -178,6 +179,7 @@ class OverpassRepository {
 
                     val highwayTag = tags.optString("highway")
                     val hasEnforcement = tags.has("enforcement")
+                    val trafficSignTag = tags.optString("traffic_sign")
 
                     if (highwayTag == "speed_camera" || hasEnforcement) {
                         foundPoints.add(
@@ -205,6 +207,49 @@ class OverpassRepository {
                                     voiceText = AlertKind.TRAFFIC_LIGHT.defaultVoiceText,
                                     lat = lat,
                                     lng = lon,
+                                    source = PointSource.OSM
+                                )
+                            )
+                        }
+                    } else if (trafficSignTag.contains("city_limit_end", ignoreCase = true)) {
+                        foundPoints.add(
+                            RoadPoint(
+                                id = "osm_res_end_$id",
+                                kind = AlertKind.RESIDENTIAL_END,
+                                title = AlertKind.RESIDENTIAL_END.defaultTitle,
+                                voiceText = AlertKind.RESIDENTIAL_END.defaultVoiceText,
+                                lat = lat,
+                                lng = lon,
+                                source = PointSource.OSM
+                            )
+                        )
+                    } else if (trafficSignTag.contains("city_limit", ignoreCase = true)) {
+                        foundPoints.add(
+                            RoadPoint(
+                                id = "osm_res_start_$id",
+                                kind = AlertKind.RESIDENTIAL_START,
+                                title = AlertKind.RESIDENTIAL_START.defaultTitle,
+                                voiceText = AlertKind.RESIDENTIAL_START.defaultVoiceText,
+                                lat = lat,
+                                lng = lon,
+                                source = PointSource.OSM
+                            )
+                        )
+                    } else if (trafficSignTag.contains("maxspeed", ignoreCase = true)) {
+                        val speedDigits = tags.optString("maxspeed")
+                            .ifBlank { trafficSignTag }
+                            .filter { it.isDigit() }
+                            .toIntOrNull()
+                        if (speedDigits != null && speedDigits in 20..120) {
+                            foundPoints.add(
+                                RoadPoint(
+                                    id = "osm_spd_$id",
+                                    kind = AlertKind.SPEED_LIMIT,
+                                    title = "GIỚI HẠN $speedDigits KM/H",
+                                    voiceText = "Phía trước giới hạn tốc độ $speedDigits ki lô mét trên giờ",
+                                    lat = lat,
+                                    lng = lon,
+                                    value = speedDigits,
                                     source = PointSource.OSM
                                 )
                             )
