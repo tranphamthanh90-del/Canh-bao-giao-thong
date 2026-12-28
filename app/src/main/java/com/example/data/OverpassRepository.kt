@@ -44,6 +44,12 @@ class OverpassRepository {
                   way(around:45,$lat,$lng)["highway"];
                   node(around:600,$lat,$lng)["highway"="speed_camera"];
                   node(around:600,$lat,$lng)["enforcement"];
+                  node(around:350,$lat,$lng)["highway"="traffic_signals"];
+                  way(around:250,$lat,$lng)["overtaking"="no"];
+                  way(around:250,$lat,$lng)["parking:both"~"no|no_stopping"];
+                  way(around:250,$lat,$lng)["parking:right"~"no|no_stopping"];
+                  way(around:250,$lat,$lng)["parking:lane:both"~"no_parking|no_stopping"];
+                  way(around:250,$lat,$lng)["parking:lane:right"~"no_parking|no_stopping"];
                   relation(around:400,$lat,$lng)["type"="restriction"];
                 );
                 out center tags;
@@ -80,6 +86,7 @@ class OverpassRepository {
         var foundSpeed: Int? = null
         var foundDual: Boolean? = null
         val foundPoints = mutableListOf<RoadPoint>()
+        val trafficSignals = mutableListOf<RoadPoint>()
 
         for (i in 0 until elements.length()) {
             val el = elements.optJSONObject(i) ?: continue
@@ -109,23 +116,99 @@ class OverpassRepository {
                     } else if (foundDual == null) {
                         foundDual = false
                     }
+
+                    // Extract road-level restrictions (no overtaking, no stopping, no parking)
+                    val center = el.optJSONObject("center")
+                    if (center != null) {
+                        val cLat = center.optDouble("lat", Double.NaN)
+                        val cLon = center.optDouble("lon", Double.NaN)
+                        if (!cLat.isNaN() && !cLon.isNaN()) {
+                            if (tags.optString("overtaking") == "no") {
+                                foundPoints.add(
+                                    RoadPoint(
+                                        id = "osm_no_ov_$id",
+                                        kind = AlertKind.NO_OVERTAKING,
+                                        title = AlertKind.NO_OVERTAKING.defaultTitle,
+                                        voiceText = AlertKind.NO_OVERTAKING.defaultVoiceText,
+                                        lat = cLat,
+                                        lng = cLon,
+                                        source = PointSource.OSM
+                                    )
+                                )
+                            }
+
+                            val parkingValues = listOf(
+                                tags.optString("parking:both"),
+                                tags.optString("parking:right"),
+                                tags.optString("parking:lane:both"),
+                                tags.optString("parking:lane:right")
+                            )
+                            when {
+                                parkingValues.any { it == "no_stopping" } -> foundPoints.add(
+                                    RoadPoint(
+                                        id = "osm_no_stop_$id",
+                                        kind = AlertKind.NO_STOPPING,
+                                        title = AlertKind.NO_STOPPING.defaultTitle,
+                                        voiceText = AlertKind.NO_STOPPING.defaultVoiceText,
+                                        lat = cLat,
+                                        lng = cLon,
+                                        source = PointSource.OSM
+                                    )
+                                )
+                                parkingValues.any { it == "no" || it == "no_parking" } -> foundPoints.add(
+                                    RoadPoint(
+                                        id = "osm_no_park_$id",
+                                        kind = AlertKind.NO_PARKING,
+                                        title = AlertKind.NO_PARKING.defaultTitle,
+                                        voiceText = AlertKind.NO_PARKING.defaultVoiceText,
+                                        lat = cLat,
+                                        lng = cLon,
+                                        source = PointSource.OSM
+                                    )
+                                )
+                            }
+                        }
+                    }
                 }
 
                 "node" -> {
                     val lat = el.optDouble("lat", Double.NaN)
                     val lon = el.optDouble("lon", Double.NaN)
-                    if (!lat.isNaN() && !lon.isNaN()) {
+                    if (lat.isNaN() || lon.isNaN()) continue
+
+                    val highwayTag = tags.optString("highway")
+                    val hasEnforcement = tags.has("enforcement")
+
+                    if (highwayTag == "speed_camera" || hasEnforcement) {
                         foundPoints.add(
                             RoadPoint(
                                 id = "osm_cam_$id",
                                 kind = AlertKind.SPEED_CAMERA,
-                                title = "CAMERA PHẠT NGUỘI",
-                                voiceText = "Phía trước có camera phạt nguội",
+                                title = AlertKind.SPEED_CAMERA.defaultTitle,
+                                voiceText = AlertKind.SPEED_CAMERA.defaultVoiceText,
                                 lat = lat,
                                 lng = lon,
                                 source = PointSource.OSM
                             )
                         )
+                    } else if (highwayTag == "traffic_signals") {
+                        // Cluster multi-lane intersection signals within 40m into one alert
+                        val isDuplicateIntersection = trafficSignals.any { existing ->
+                            TrafficLawEngine.haversineMeters(existing.lat, existing.lng, lat, lon) < 40.0
+                        }
+                        if (!isDuplicateIntersection) {
+                            trafficSignals.add(
+                                RoadPoint(
+                                    id = "osm_tl_$id",
+                                    kind = AlertKind.TRAFFIC_LIGHT,
+                                    title = AlertKind.TRAFFIC_LIGHT.defaultTitle,
+                                    voiceText = AlertKind.TRAFFIC_LIGHT.defaultVoiceText,
+                                    lat = lat,
+                                    lng = lon,
+                                    source = PointSource.OSM
+                                )
+                            )
+                        }
                     }
                 }
 
@@ -141,8 +224,8 @@ class OverpassRepository {
                             RoadPoint(
                                 id = "osm_rel_$id",
                                 kind = AlertKind.NO_LEFT_TURN,
-                                title = "CẤM RẼ TRÁI",
-                                voiceText = "Phía trước cấm rẽ trái",
+                                title = AlertKind.NO_LEFT_TURN.defaultTitle,
+                                voiceText = AlertKind.NO_LEFT_TURN.defaultVoiceText,
                                 lat = cLat,
                                 lng = cLon,
                                 source = PointSource.OSM
@@ -152,8 +235,8 @@ class OverpassRepository {
                             RoadPoint(
                                 id = "osm_rel_$id",
                                 kind = AlertKind.NO_RIGHT_TURN,
-                                title = "CẤM RẼ PHẢI",
-                                voiceText = "Phía trước cấm rẽ phải",
+                                title = AlertKind.NO_RIGHT_TURN.defaultTitle,
+                                voiceText = AlertKind.NO_RIGHT_TURN.defaultVoiceText,
                                 lat = cLat,
                                 lng = cLon,
                                 source = PointSource.OSM
@@ -163,8 +246,8 @@ class OverpassRepository {
                             RoadPoint(
                                 id = "osm_rel_$id",
                                 kind = AlertKind.NO_U_TURN,
-                                title = "CẤM QUAY ĐẦU",
-                                voiceText = "Phía trước cấm quay đầu",
+                                title = AlertKind.NO_U_TURN.defaultTitle,
+                                voiceText = AlertKind.NO_U_TURN.defaultVoiceText,
                                 lat = cLat,
                                 lng = cLon,
                                 source = PointSource.OSM
@@ -174,6 +257,8 @@ class OverpassRepository {
                 }
             }
         }
+
+        foundPoints.addAll(trafficSignals)
 
         return OverpassResult(
             roadName = foundName,

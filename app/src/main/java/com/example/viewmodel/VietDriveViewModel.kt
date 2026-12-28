@@ -280,35 +280,18 @@ class VietDriveViewModel(
         evaluateAudioTriggers()
     }
 
-    fun triggerSimCameraAlert() {
+    fun triggerSimAlert(kind: AlertKind, distanceMeters: Int = 150) {
         val alert = ActiveAlert(
             point = RoadPoint(
-                id = "sim_cam_${System.currentTimeMillis()}",
-                kind = AlertKind.SPEED_CAMERA,
-                title = "CAMERA PHẠT NGUỘI",
-                voiceText = "Phía trước có camera phạt nguội",
+                id = "sim_${kind.id}_${System.currentTimeMillis()}",
+                kind = kind,
+                title = kind.defaultTitle,
+                voiceText = kind.defaultVoiceText,
                 lat = 0.0,
                 lng = 0.0,
                 source = PointSource.SIM
             ),
-            distanceMeters = 160
-        )
-        _uiState.update { it.copy(simAlert = alert, dismissedAlertId = null) }
-        evaluateAudioTriggers()
-    }
-
-    fun triggerSimNoLeftTurnAlert() {
-        val alert = ActiveAlert(
-            point = RoadPoint(
-                id = "sim_turn_${System.currentTimeMillis()}",
-                kind = AlertKind.NO_LEFT_TURN,
-                title = "CẤM RẼ TRÁI",
-                voiceText = "Phía trước cấm rẽ trái",
-                lat = 0.0,
-                lng = 0.0,
-                source = PointSource.SIM
-            ),
-            distanceMeters = 120
+            distanceMeters = distanceMeters
         )
         _uiState.update { it.copy(simAlert = alert, dismissedAlertId = null) }
         evaluateAudioTriggers()
@@ -360,16 +343,11 @@ class VietDriveViewModel(
         lng: Double,
         speedValue: Int?
     ) {
-        val cleanTitle = title.trim().uppercase().ifEmpty { "ĐIỂM CẢNH BÁO" }
+        val cleanTitle = title.trim().uppercase().ifEmpty { kind.defaultTitle }
         val voiceText = when (kind) {
-            AlertKind.SPEED_CAMERA -> "Phía trước có camera phạt nguội"
-            AlertKind.NO_LEFT_TURN -> "Phía trước cấm rẽ trái"
-            AlertKind.NO_RIGHT_TURN -> "Phía trước cấm rẽ phải"
-            AlertKind.NO_U_TURN -> "Phía trước cấm quay đầu"
-            AlertKind.NO_ENTRY -> "Phía trước đường cấm đi ngược chiều"
-            AlertKind.NO_OVERTAKING -> "Phía trước cấm vượt"
             AlertKind.SPEED_LIMIT -> "Phía trước giới hạn tốc độ ${speedValue ?: 50}"
             AlertKind.CUSTOM -> "Chú ý phía trước, $cleanTitle"
+            else -> kind.defaultVoiceText
         }
         viewModelScope.launch {
             pointRepository.addPoint(
@@ -520,11 +498,14 @@ class VietDriveViewModel(
 
                         else -> {
                             val mappedKind = when (result.signType) {
+                                "traffic_light" -> AlertKind.TRAFFIC_LIGHT
                                 "no_left_turn" -> AlertKind.NO_LEFT_TURN
                                 "no_right_turn" -> AlertKind.NO_RIGHT_TURN
                                 "no_u_turn" -> AlertKind.NO_U_TURN
                                 "no_entry" -> AlertKind.NO_ENTRY
                                 "no_overtaking" -> AlertKind.NO_OVERTAKING
+                                "no_stopping" -> AlertKind.NO_STOPPING
+                                "no_parking" -> AlertKind.NO_PARKING
                                 "camera_zone" -> AlertKind.SPEED_CAMERA
                                 else -> AlertKind.CUSTOM
                             }

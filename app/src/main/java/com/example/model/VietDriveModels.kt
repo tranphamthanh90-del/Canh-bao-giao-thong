@@ -19,15 +19,78 @@ enum class VietDriveTab(val id: String, val label: String) {
     SETTINGS("settings", "Cài Đặt")
 }
 
-enum class AlertKind(val id: String) {
-    SPEED_CAMERA("speed_camera"),
-    NO_LEFT_TURN("no_left_turn"),
-    NO_RIGHT_TURN("no_right_turn"),
-    NO_U_TURN("no_u_turn"),
-    NO_ENTRY("no_entry"),
-    NO_OVERTAKING("no_overtaking"),
-    SPEED_LIMIT("speed_limit"),
-    CUSTOM("custom");
+enum class AlertKind(
+    val id: String,
+    val shortLabel: String,
+    val defaultTitle: String,
+    val defaultVoiceText: String
+) {
+    SPEED_CAMERA(
+        id = "speed_camera",
+        shortLabel = "Camera",
+        defaultTitle = "CAMERA PHẠT NGUỘI",
+        defaultVoiceText = "Phía trước có camera phạt nguội"
+    ),
+    TRAFFIC_LIGHT(
+        id = "traffic_light",
+        shortLabel = "Đèn xanh đỏ",
+        defaultTitle = "ĐÈN TÍN HIỆU GIAO THÔNG",
+        defaultVoiceText = "Phía trước có đèn xanh đèn đỏ, chú ý quan sát"
+    ),
+    NO_OVERTAKING(
+        id = "no_overtaking",
+        shortLabel = "Cấm vượt",
+        defaultTitle = "CẤM VƯỢT",
+        defaultVoiceText = "Đoạn đường phía trước cấm vượt"
+    ),
+    NO_STOPPING(
+        id = "no_stopping",
+        shortLabel = "Cấm dừng",
+        defaultTitle = "CẤM DỪNG & ĐỖ XE",
+        defaultVoiceText = "Khu vực phía trước cấm dừng và đỗ xe"
+    ),
+    NO_PARKING(
+        id = "no_parking",
+        shortLabel = "Cấm đỗ",
+        defaultTitle = "CẤM ĐỖ XE",
+        defaultVoiceText = "Khu vực phía trước cấm đỗ xe"
+    ),
+    NO_LEFT_TURN(
+        id = "no_left_turn",
+        shortLabel = "Cấm rẽ trái",
+        defaultTitle = "CẤM RẼ TRÁI",
+        defaultVoiceText = "Phía trước cấm rẽ trái"
+    ),
+    NO_RIGHT_TURN(
+        id = "no_right_turn",
+        shortLabel = "Cấm rẽ phải",
+        defaultTitle = "CẤM RẼ PHẢI",
+        defaultVoiceText = "Phía trước cấm rẽ phải"
+    ),
+    NO_U_TURN(
+        id = "no_u_turn",
+        shortLabel = "Cấm quay đầu",
+        defaultTitle = "CẤM QUAY ĐẦU",
+        defaultVoiceText = "Phía trước cấm quay đầu"
+    ),
+    NO_ENTRY(
+        id = "no_entry",
+        shortLabel = "Cấm ngược chiều",
+        defaultTitle = "CẤM ĐI NGƯỢC CHIỀU",
+        defaultVoiceText = "Phía trước đường cấm đi ngược chiều"
+    ),
+    SPEED_LIMIT(
+        id = "speed_limit",
+        shortLabel = "Giới hạn tốc độ",
+        defaultTitle = "GIỚI HẠN TỐC ĐỘ",
+        defaultVoiceText = "Chú ý biển báo giới hạn tốc độ"
+    ),
+    CUSTOM(
+        id = "custom",
+        shortLabel = "Khác",
+        defaultTitle = "ĐIỂM CẢNH BÁO",
+        defaultVoiceText = "Chú ý phía trước"
+    );
 
     companion object {
         fun fromId(id: String?): AlertKind =

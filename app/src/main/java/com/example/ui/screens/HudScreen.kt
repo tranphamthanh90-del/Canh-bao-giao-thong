@@ -102,8 +102,7 @@ fun HudScreen(
     onPinLocation: (AlertKind, String, String) -> Unit,
     onToggleSimMode: () -> Unit,
     onSimSpeedChange: (Int) -> Unit,
-    onSimCameraAlert: () -> Unit,
-    onSimNoLeftAlert: () -> Unit,
+    onSimAlert: (AlertKind, Int) -> Unit,
     onSimToggleLimit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -317,13 +316,79 @@ fun HudScreen(
                             onClick = {
                                 onPinLocation(
                                     AlertKind.SPEED_CAMERA,
-                                    "CAMERA PHẠT NGUỘI",
-                                    "Phía trước có camera phạt nguội"
+                                    AlertKind.SPEED_CAMERA.defaultTitle,
+                                    AlertKind.SPEED_CAMERA.defaultVoiceText
                                 )
                             },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("pin_camera_button")
+                        )
+                        PinActionButton(
+                            text = stringResource(R.string.pin_traffic_light),
+                            containerColor = AmberCautionDeep,
+                            borderColor = AmberCaution,
+                            onClick = {
+                                onPinLocation(
+                                    AlertKind.TRAFFIC_LIGHT,
+                                    AlertKind.TRAFFIC_LIGHT.defaultTitle,
+                                    AlertKind.TRAFFIC_LIGHT.defaultVoiceText
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pin_traffic_light_button")
+                        )
+                        PinActionButton(
+                            text = stringResource(R.string.pin_no_overtaking),
+                            containerColor = CrimsonAlertDeep,
+                            borderColor = CrimsonAlert,
+                            onClick = {
+                                onPinLocation(
+                                    AlertKind.NO_OVERTAKING,
+                                    AlertKind.NO_OVERTAKING.defaultTitle,
+                                    AlertKind.NO_OVERTAKING.defaultVoiceText
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pin_no_overtaking_button")
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PinActionButton(
+                            text = stringResource(R.string.pin_no_stopping),
+                            containerColor = CrimsonAlertDeep,
+                            borderColor = CrimsonAlert,
+                            onClick = {
+                                onPinLocation(
+                                    AlertKind.NO_STOPPING,
+                                    AlertKind.NO_STOPPING.defaultTitle,
+                                    AlertKind.NO_STOPPING.defaultVoiceText
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pin_no_stopping_button")
+                        )
+                        PinActionButton(
+                            text = stringResource(R.string.pin_no_parking),
+                            containerColor = TelemetryCyanDeep,
+                            borderColor = TelemetryCyan,
+                            onClick = {
+                                onPinLocation(
+                                    AlertKind.NO_PARKING,
+                                    AlertKind.NO_PARKING.defaultTitle,
+                                    AlertKind.NO_PARKING.defaultVoiceText
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pin_no_parking_button")
                         )
                         PinActionButton(
                             text = stringResource(R.string.pin_no_left),
@@ -332,14 +397,20 @@ fun HudScreen(
                             onClick = {
                                 onPinLocation(
                                     AlertKind.NO_LEFT_TURN,
-                                    "CẤM RẼ TRÁI",
-                                    "Phía trước cấm rẽ trái"
+                                    AlertKind.NO_LEFT_TURN.defaultTitle,
+                                    AlertKind.NO_LEFT_TURN.defaultVoiceText
                                 )
                             },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("pin_no_left_button")
                         )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         PinActionButton(
                             text = stringResource(R.string.pin_no_uturn),
                             containerColor = AmberCautionDeep,
@@ -347,13 +418,28 @@ fun HudScreen(
                             onClick = {
                                 onPinLocation(
                                     AlertKind.NO_U_TURN,
-                                    "CẤM QUAY ĐẦU",
-                                    "Phía trước cấm quay đầu"
+                                    AlertKind.NO_U_TURN.defaultTitle,
+                                    AlertKind.NO_U_TURN.defaultVoiceText
                                 )
                             },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("pin_no_uturn_button")
+                        )
+                        PinActionButton(
+                            text = stringResource(R.string.pin_no_entry),
+                            containerColor = CrimsonAlertDeep,
+                            borderColor = CrimsonAlert,
+                            onClick = {
+                                onPinLocation(
+                                    AlertKind.NO_ENTRY,
+                                    AlertKind.NO_ENTRY.defaultTitle,
+                                    AlertKind.NO_ENTRY.defaultVoiceText
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pin_no_entry_button")
                         )
                     }
                 }
@@ -445,17 +531,44 @@ fun HudScreen(
                             ) {
                                 SimActionButton(
                                     text = stringResource(R.string.sim_test_camera),
-                                    onClick = onSimCameraAlert,
+                                    onClick = { onSimAlert(AlertKind.SPEED_CAMERA, 160) },
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("sim_camera_button")
                                 )
                                 SimActionButton(
-                                    text = stringResource(R.string.sim_test_no_left),
-                                    onClick = onSimNoLeftAlert,
+                                    text = stringResource(R.string.sim_test_traffic_light),
+                                    onClick = { onSimAlert(AlertKind.TRAFFIC_LIGHT, 140) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("sim_turn_button")
+                                        .testTag("sim_traffic_light_button")
+                                )
+                                SimActionButton(
+                                    text = stringResource(R.string.sim_test_no_overtaking),
+                                    onClick = { onSimAlert(AlertKind.NO_OVERTAKING, 120) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("sim_no_overtaking_button")
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SimActionButton(
+                                    text = stringResource(R.string.sim_test_no_stopping),
+                                    onClick = { onSimAlert(AlertKind.NO_STOPPING, 100) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("sim_no_stopping_button")
+                                )
+                                SimActionButton(
+                                    text = stringResource(R.string.sim_test_no_parking),
+                                    onClick = { onSimAlert(AlertKind.NO_PARKING, 110) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("sim_no_parking_button")
                                 )
                                 SimActionButton(
                                     text = stringResource(R.string.sim_toggle_limit),

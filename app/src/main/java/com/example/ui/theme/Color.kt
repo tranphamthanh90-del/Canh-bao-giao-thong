@@ -39,5 +39,7 @@ val TextMuted = Color(0xFF64748B)
 // Authentic QCVN 41 Vietnamese Traffic Sign Colors
 val SignRed = Color(0xFFE53935)
 val SignBlue = Color(0xFF1565C0)
+val SignYellow = Color(0xFFFFC107)
+val SignGreen = Color(0xFF22C55E)
 val SignWhite = Color(0xFFFFFFFF)
 val SignBlack = Color(0xFF111111)

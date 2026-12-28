@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -294,6 +296,7 @@ private fun RoadPointCard(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AddRoadPointDialog(
     defaultLat: Double,
@@ -302,67 +305,61 @@ private fun AddRoadPointDialog(
     onConfirm: (AlertKind, String, Double, Double, Int?) -> Unit
 ) {
     var selectedKind by remember { mutableStateOf(AlertKind.SPEED_CAMERA) }
-    var title by remember { mutableStateOf("CAMERA PHẠT NGUỘI") }
+    var title by remember { mutableStateOf(AlertKind.SPEED_CAMERA.defaultTitle) }
     var latText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLat)) }
     var lngText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLng)) }
     var speedText by remember { mutableStateOf("50") }
 
-    val quickKinds = listOf(
-        AlertKind.SPEED_CAMERA to "Camera",
-        AlertKind.NO_LEFT_TURN to "Cấm rẽ trái",
-        AlertKind.NO_U_TURN to "Cấm quay đầu",
-        AlertKind.SPEED_LIMIT to "Tốc độ"
+    val selectableKinds = listOf(
+        AlertKind.SPEED_CAMERA,
+        AlertKind.TRAFFIC_LIGHT,
+        AlertKind.NO_OVERTAKING,
+        AlertKind.NO_STOPPING,
+        AlertKind.NO_PARKING,
+        AlertKind.NO_LEFT_TURN,
+        AlertKind.NO_RIGHT_TURN,
+        AlertKind.NO_U_TURN,
+        AlertKind.NO_ENTRY,
+        AlertKind.SPEED_LIMIT
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CockpitSurface,
         title = {
-            Text(
-                text = "Thêm điểm cảnh báo mới",
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SignBadge(
+                    kind = selectedKind,
+                    value = speedText.toIntOrNull() ?: 50,
+                    size = 44.dp
+                )
+                Text(
+                    text = "Thêm điểm cảnh báo",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary
+                )
+            }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    quickKinds.take(2).forEach { (kind, label) ->
+                    selectableKinds.forEach { kind ->
                         FilterChip(
                             selected = selectedKind == kind,
                             onClick = {
                                 selectedKind = kind
-                                title = when (kind) {
-                                    AlertKind.SPEED_CAMERA -> "CAMERA PHẠT NGUỘI"
-                                    AlertKind.NO_LEFT_TURN -> "CẤM RẼ TRÁI"
-                                    else -> label.uppercase()
-                                }
+                                title = kind.defaultTitle
                             },
-                            label = { Text(label) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    quickKinds.drop(2).forEach { (kind, label) ->
-                        FilterChip(
-                            selected = selectedKind == kind,
-                            onClick = {
-                                selectedKind = kind
-                                title = when (kind) {
-                                    AlertKind.NO_U_TURN -> "CẤM QUAY ĐẦU"
-                                    AlertKind.SPEED_LIMIT -> "GIỚI HẠN TỐC ĐỘ"
-                                    else -> label.uppercase()
-                                }
-                            },
-                            label = { Text(label) },
-                            modifier = Modifier.weight(1f)
+                            label = { Text(kind.shortLabel) }
                         )
                     }
                 }

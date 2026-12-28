@@ -320,8 +320,7 @@ private fun VietDriveAppShell(
                             },
                             onToggleSimMode = viewModel::toggleSimMode,
                             onSimSpeedChange = viewModel::setSimSpeed,
-                            onSimCameraAlert = viewModel::triggerSimCameraAlert,
-                            onSimNoLeftAlert = viewModel::triggerSimNoLeftTurnAlert,
+                            onSimAlert = viewModel::triggerSimAlert,
                             onSimToggleLimit = viewModel::toggleSimLimitOverride
                         )
 

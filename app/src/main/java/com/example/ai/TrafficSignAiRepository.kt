@@ -23,9 +23,27 @@ class PlaceholderTrafficSignAiRepository : TrafficSignAiRepository {
 
     private val sampleCycle = listOf(
         DetectedSignResult(
-            detected = false,
-            signType = "none",
-            vietnameseLabel = "",
+            detected = true,
+            signType = "traffic_light",
+            vietnameseLabel = "Mẫu: Đèn tín hiệu giao thông",
+            isPlaceholderSample = true
+        ),
+        DetectedSignResult(
+            detected = true,
+            signType = "no_overtaking",
+            vietnameseLabel = "Mẫu: Cấm vượt (P.125)",
+            isPlaceholderSample = true
+        ),
+        DetectedSignResult(
+            detected = true,
+            signType = "no_stopping",
+            vietnameseLabel = "Mẫu: Cấm dừng và đỗ xe (P.130)",
+            isPlaceholderSample = true
+        ),
+        DetectedSignResult(
+            detected = true,
+            signType = "no_parking",
+            vietnameseLabel = "Mẫu: Cấm đỗ xe (P.131a)",
             isPlaceholderSample = true
         ),
         DetectedSignResult(
@@ -48,9 +66,9 @@ class PlaceholderTrafficSignAiRepository : TrafficSignAiRepository {
             isPlaceholderSample = true
         ),
         DetectedSignResult(
-            detected = true,
-            signType = "residential_start",
-            vietnameseLabel = "Mẫu: Bắt đầu khu đông dân cư",
+            detected = false,
+            signType = "none",
+            vietnameseLabel = "",
             isPlaceholderSample = true
         )
     )
