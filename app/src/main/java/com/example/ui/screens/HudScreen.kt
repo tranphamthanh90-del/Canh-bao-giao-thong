@@ -583,16 +583,28 @@ fun HudScreen(
                 }
             }
 
-            // 6. Live GPS Telemetry Status Footer
-            Text(
-                text = state.gpsStatus,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
-                textAlign = TextAlign.Center,
+            // 6. Live GPS Telemetry Status & Author Footer
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-            )
+                    .padding(bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = state.gpsStatus,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = stringResource(R.string.hud_author_footer),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("hud_author_footer")
+                )
+            }
         }
     }
 }

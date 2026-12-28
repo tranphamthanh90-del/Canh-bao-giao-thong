@@ -58,6 +58,14 @@
     <string name="settings_law_title">Bảng tốc độ mặc định (TT38/2024/TT-BGTVT)</string>
     <string name="settings_ai_status_title">Trạng thái Camera AI (Gemini)</string>
     <string name="settings_ai_status_placeholder">Đang chạy chế độ mẫu (Chưa kích hoạt Firebase). Tính năng nhận diện biển báo bằng Gemini trên Android yêu cầu Firebase AI Logic.</string>
+    <string name="about_section_title">Thông tin ứng dụng &amp; Tác giả</string>
+    <string name="about_author_label">Tác giả</string>
+    <string name="about_author_value">Trần Phạm Thành</string>
+    <string name="about_phone_label">Số DĐ</string>
+    <string name="about_phone_value">0903193990</string>
+    <string name="about_version_label">Phiên bản</string>
+    <string name="about_version_value">v3.9</string>
+    <string name="hud_author_footer">VietDrive Guard v3.9 • Tác giả: Trần Phạm Thành • 0903193990</string>
     <string name="grant_gps_permission">Cấp quyền GPS</string>
     <string name="grant_camera_permission">Cấp quyền Camera</string>
     <string name="cd_dismiss_alert">Đóng cảnh báo</string>
