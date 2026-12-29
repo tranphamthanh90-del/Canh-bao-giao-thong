@@ -92,7 +92,7 @@ fun SignBadge(
                     val padY = h * 0.14f
                     val rectW = w - padX * 2f
                     val rectH = h - padY * 2f
-                    val corner = CornerRadius(w * 0.08f, w * 0.08f)
+                    val corner = CornerRadius(w * 0.16f, w * 0.16f)
 
                     // White rectangular sign background with crisp black QCVN 41 border
                     drawRoundRect(
@@ -202,20 +202,20 @@ fun SignBadge(
                         color = SignBlue,
                         topLeft = Offset(pad, pad),
                         size = Size(w - pad * 2f, h - pad * 2f),
-                        cornerRadius = CornerRadius(w * 0.18f, w * 0.18f)
+                        cornerRadius = CornerRadius(w * 0.26f, w * 0.26f)
                     )
                     drawRoundRect(
                         color = SignWhite,
                         topLeft = Offset(pad, pad),
                         size = Size(w - pad * 2f, h - pad * 2f),
-                        cornerRadius = CornerRadius(w * 0.18f, w * 0.18f),
+                        cornerRadius = CornerRadius(w * 0.26f, w * 0.26f),
                         style = Stroke(width = w * 0.05f)
                     )
                     drawRoundRect(
                         color = SignWhite,
                         topLeft = Offset(w * 0.22f, h * 0.35f),
                         size = Size(w * 0.40f, h * 0.30f),
-                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
+                        cornerRadius = CornerRadius(w * 0.09f, w * 0.09f)
                     )
                     val lensPath = Path().apply {
                         moveTo(w * 0.64f, h * 0.43f)

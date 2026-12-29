@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +60,7 @@ fun FloatingAlertBanner(
         if (alert != null) {
             Surface(
                 color = CrimsonAlertFlash,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 border = BorderStroke(2.dp, SignWhite),
                 shadowElevation = 12.dp,
                 modifier = Modifier
@@ -103,7 +103,7 @@ fun FloatingAlertBanner(
                             .testTag("dismiss_alert_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
+                            imageVector = Icons.Rounded.Close,
                             contentDescription = stringResource(R.string.cd_dismiss_alert),
                             tint = SignWhite,
                             modifier = Modifier.size(22.dp)
@@ -149,7 +149,7 @@ fun OverspeedBanner(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Warning,
+                imageVector = Icons.Rounded.Warning,
                 contentDescription = null,
                 tint = SignWhite,
                 modifier = Modifier.size(20.dp)

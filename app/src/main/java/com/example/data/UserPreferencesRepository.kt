@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AppThemeMode
 import com.example.model.VehicleType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,7 +26,8 @@ data class UserSettings(
     val warnNearLimitEnabled: Boolean = true,
     val voiceRate: Float = 1.05f,
     val voiceVolume: Float = 1.0f,
-    val selectedVoiceName: String = ""
+    val selectedVoiceName: String = "",
+    val themeMode: AppThemeMode = AppThemeMode.DEFAULT
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -41,6 +43,7 @@ class UserPreferencesRepository(private val context: Context) {
         val VOICE_RATE = floatPreferencesKey("voice_rate")
         val VOICE_VOLUME = floatPreferencesKey("voice_volume")
         val SELECTED_VOICE_NAME = stringPreferencesKey("selected_voice_name")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -54,7 +57,8 @@ class UserPreferencesRepository(private val context: Context) {
             warnNearLimitEnabled = prefs[Keys.WARN_NEAR_LIMIT] ?: true,
             voiceRate = (prefs[Keys.VOICE_RATE] ?: 1.05f).coerceIn(0.75f, 1.5f),
             voiceVolume = (prefs[Keys.VOICE_VOLUME] ?: 1.0f).coerceIn(0.3f, 1.0f),
-            selectedVoiceName = prefs[Keys.SELECTED_VOICE_NAME] ?: ""
+            selectedVoiceName = prefs[Keys.SELECTED_VOICE_NAME] ?: "",
+            themeMode = AppThemeMode.fromId(prefs[Keys.THEME_MODE])
         )
     }
 
@@ -96,5 +100,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setSelectedVoiceName(name: String) {
         context.dataStore.edit { it[Keys.SELECTED_VOICE_NAME] = name }
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.id }
     }
 }

@@ -15,30 +15,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AlertKind
-import com.example.ui.theme.AmberCaution
-import com.example.ui.theme.CockpitObsidian
-import com.example.ui.theme.CockpitOutline
-import com.example.ui.theme.CockpitSurfaceHigh
-import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CrimsonAlertBright
 import com.example.ui.theme.CrimsonAlertDark
 import com.example.ui.theme.CrimsonAlertFlash
-import com.example.ui.theme.EmeraldSafe
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SignWhite
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.VietDriveTheme
 import com.example.viewmodel.VietDriveUiState
 
 /**
@@ -47,6 +44,7 @@ import com.example.viewmodel.VietDriveUiState
  */
 @Composable
 fun PipHudView(state: VietDriveUiState) {
+    val c = VietDriveTheme.colors
     val flashTransition = rememberInfiniteTransition(label = "pip_flash")
     val flashProgress by flashTransition.animateFloat(
         initialValue = 0f,
@@ -58,21 +56,22 @@ fun PipHudView(state: VietDriveUiState) {
         label = "pip_bg_lerp"
     )
 
-    val bgColor = if (state.isOverspeed) {
-        lerp(CrimsonAlertDark, CrimsonAlertFlash, flashProgress)
+    val bgBrush = if (state.isOverspeed) {
+        val flashColor = lerp(CrimsonAlertDark, CrimsonAlertFlash, flashProgress)
+        Brush.verticalGradient(listOf(flashColor, flashColor))
     } else {
-        CockpitObsidian
+        Brush.verticalGradient(listOf(c.background, c.backgroundGradientEnd))
     }
 
     val borderColor by animateColorAsState(
-        targetValue = if (state.isOverspeed) CrimsonAlertBright else CockpitOutline,
+        targetValue = if (state.isOverspeed) CrimsonAlertBright else c.outline,
         label = "pip_border"
     )
 
     val speedColor = when {
         state.isOverspeed -> SignWhite
-        state.isNearLimit -> AmberCaution
-        else -> EmeraldSafe
+        state.isNearLimit -> c.caution
+        else -> c.accent
     }
 
     val alert = state.activeAlert
@@ -85,13 +84,15 @@ fun PipHudView(state: VietDriveUiState) {
         else -> "${if (state.settings.isUrban) "TRONG KDC" else "NGOÀI KDC"} • ${state.settings.vehicle.shortLabel}"
     }
 
-    val bannerBg = if (alert != null || state.isOverspeed) CrimsonAlert else CockpitSurfaceHigh
+    val bannerBg = if (alert != null || state.isOverspeed) c.danger else c.surfaceHigh
+    val pipShape = RoundedCornerShape(16.dp)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
-            .border(3.dp, borderColor),
+            .clip(pipShape)
+            .background(bgBrush)
+            .border(2.5.dp, borderColor, pipShape),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
@@ -118,7 +119,7 @@ fun PipHudView(state: VietDriveUiState) {
                 Text(
                     text = "km/h",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (state.isOverspeed) SignWhite else TextSecondary
+                    color = if (state.isOverspeed) SignWhite else c.textSecondary
                 )
             }
 

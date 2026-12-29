@@ -19,21 +19,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AddLocationAlt
-import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.ElectricMoped
-import androidx.compose.material.icons.filled.Landscape
-import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AddLocationAlt
+import androidx.compose.material.icons.rounded.Apartment
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.ElectricMoped
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -72,27 +73,9 @@ import com.example.R
 import com.example.model.AlertKind
 import com.example.model.VehicleType
 import com.example.ui.components.SignBadge
-import com.example.ui.theme.AmberCaution
-import com.example.ui.theme.AmberCautionDeep
-import com.example.ui.theme.AmberOnContainer
-import com.example.ui.theme.CockpitOutline
-import com.example.ui.theme.CockpitSurface
-import com.example.ui.theme.CockpitSurfaceHigh
-import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.CrimsonAlertDeep
-import com.example.ui.theme.EmeraldOnContainer
-import com.example.ui.theme.EmeraldSafe
-import com.example.ui.theme.EmeraldSafeDeep
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SignWhite
-import com.example.ui.theme.SimIndigo
-import com.example.ui.theme.SimIndigoDeep
-import com.example.ui.theme.TelemetryBlue
-import com.example.ui.theme.TelemetryCyan
-import com.example.ui.theme.TelemetryCyanDeep
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.VietDriveTheme
 import com.example.viewmodel.VietDriveUiState
 import kotlin.math.roundToInt
 
@@ -111,6 +94,7 @@ fun HudScreen(
     onSimToggleLimit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = VietDriveTheme.colors
     val scrollState = rememberScrollState()
     var showSpeedPinDialog by remember { mutableStateOf(false) }
 
@@ -130,9 +114,9 @@ fun HudScreen(
         ) {
             if (!state.locationPermissionGranted && !state.simMode) {
                 Surface(
-                    color = TelemetryCyanDeep,
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.5f)),
+                    color = c.secondaryDeep,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, c.secondary.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -140,27 +124,36 @@ fun HudScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.MyLocation,
-                            contentDescription = null,
-                            tint = TelemetryCyan,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(c.secondary.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MyLocation,
+                                contentDescription = null,
+                                tint = c.secondary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Cần quyền Vị trí (GPS)",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary
+                                color = c.textPrimary
                             )
                             Text(
                                 text = "Để đo tốc độ thực tế và cảnh báo camera phía trước.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = c.textSecondary
                             )
                         }
                         Button(
                             onClick = onRequestLocationPermission,
-                            colors = ButtonDefaults.buttonColors(containerColor = TelemetryBlue),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = c.primaryAction),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("grant_gps_button")
@@ -171,7 +164,7 @@ fun HudScreen(
                 }
             }
 
-            // 1. Vehicle Quick Selector
+            // 1. Vehicle Quick Selector with soft rounded icon capsules
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -179,22 +172,22 @@ fun HudScreen(
                 VehicleType.entries.forEach { vehicle ->
                     val selected = state.settings.vehicle == vehicle
                     val icon = when (vehicle) {
-                        VehicleType.MOTORBIKE -> Icons.Default.TwoWheeler
-                        VehicleType.CAR -> Icons.Default.DirectionsCar
-                        VehicleType.MOPED -> Icons.Default.ElectricMoped
-                        VehicleType.TRUCK -> Icons.Default.LocalShipping
+                        VehicleType.MOTORBIKE -> Icons.Rounded.TwoWheeler
+                        VehicleType.CAR -> Icons.Rounded.DirectionsCar
+                        VehicleType.MOPED -> Icons.Rounded.ElectricMoped
+                        VehicleType.TRUCK -> Icons.Rounded.LocalShipping
                     }
                     Surface(
                         onClick = { onSelectVehicle(vehicle) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (selected) EmeraldSafeDeep else CockpitSurface,
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (selected) c.accentDeep else c.surface,
                         border = BorderStroke(
                             width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) EmeraldSafe else CockpitOutline
+                            color = if (selected) c.accent else c.outline
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 54.dp)
+                            .heightIn(min = 62.dp)
                             .testTag("vehicle_${vehicle.id}")
                     ) {
                         Column(
@@ -202,18 +195,29 @@ fun HudScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = vehicle.fullLabel,
-                                tint = if (selected) EmeraldSafe else TextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) c.accent.copy(alpha = 0.22f)
+                                        else c.surfaceHigh.copy(alpha = 0.7f)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = vehicle.fullLabel,
+                                    tint = if (selected) c.accent else c.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = vehicle.shortLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) TextPrimary else TextSecondary,
+                                color = if (selected) c.textPrimary else c.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -239,10 +243,10 @@ fun HudScreen(
                     } else {
                         stringResource(R.string.urban_outside)
                     },
-                    icon = if (state.settings.isUrban) Icons.Default.Apartment else Icons.Default.Landscape,
-                    containerColor = if (state.settings.isUrban) AmberCautionDeep else TelemetryCyanDeep,
-                    borderColor = if (state.settings.isUrban) AmberCaution else TelemetryCyan,
-                    contentColor = if (state.settings.isUrban) AmberOnContainer else TelemetryCyan,
+                    icon = if (state.settings.isUrban) Icons.Rounded.Apartment else Icons.Rounded.Landscape,
+                    containerColor = if (state.settings.isUrban) c.cautionDeep else c.secondaryDeep,
+                    borderColor = if (state.settings.isUrban) c.caution else c.secondary,
+                    contentColor = if (state.settings.isUrban) c.cautionOnContainer else c.secondary,
                     onClick = onToggleUrban,
                     modifier = Modifier
                         .weight(1f)
@@ -255,10 +259,10 @@ fun HudScreen(
                     } else {
                         stringResource(R.string.road_two_way)
                     },
-                    icon = Icons.Default.Route,
-                    containerColor = CockpitSurfaceHigh,
-                    borderColor = CockpitOutline,
-                    contentColor = TextPrimary,
+                    icon = Icons.Rounded.Route,
+                    containerColor = c.surfaceHigh,
+                    borderColor = c.outline,
+                    contentColor = c.textPrimary,
                     onClick = onToggleDualRoad,
                     modifier = Modifier
                         .weight(1f)
@@ -272,13 +276,13 @@ fun HudScreen(
                         stringResource(R.string.voice_off)
                     },
                     icon = if (state.settings.voiceEnabled) {
-                        Icons.AutoMirrored.Filled.VolumeUp
+                        Icons.AutoMirrored.Rounded.VolumeUp
                     } else {
-                        Icons.AutoMirrored.Filled.VolumeOff
+                        Icons.AutoMirrored.Rounded.VolumeOff
                     },
-                    containerColor = if (state.settings.voiceEnabled) EmeraldSafeDeep else CockpitSurface,
-                    borderColor = if (state.settings.voiceEnabled) EmeraldSafe else CockpitOutline,
-                    contentColor = if (state.settings.voiceEnabled) EmeraldOnContainer else TextMuted,
+                    containerColor = if (state.settings.voiceEnabled) c.accentDeep else c.surface,
+                    borderColor = if (state.settings.voiceEnabled) c.accent else c.outline,
+                    contentColor = if (state.settings.voiceEnabled) c.accentOnContainer else c.textMuted,
                     onClick = onToggleVoice,
                     modifier = Modifier
                         .weight(1f)
@@ -288,9 +292,9 @@ fun HudScreen(
 
             // 4. 1-Tap Quick Pinning Card
             Surface(
-                color = CockpitSurface,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, CockpitOutline),
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(if (c.isGlass) 1.2.dp else 1.dp, c.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -299,18 +303,26 @@ fun HudScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AddLocationAlt,
-                            contentDescription = null,
-                            tint = TelemetryCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(c.secondary.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AddLocationAlt,
+                                contentDescription = null,
+                                tint = c.secondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.pin_section_title),
                             style = MaterialTheme.typography.labelLarge,
-                            color = TextSecondary
+                            color = c.textSecondary
                         )
                     }
 
@@ -320,8 +332,8 @@ fun HudScreen(
                     ) {
                         PinActionButton(
                             text = stringResource(R.string.pin_speed_limit),
-                            containerColor = CrimsonAlertDeep,
-                            borderColor = CrimsonAlert,
+                            containerColor = c.dangerDeep,
+                            borderColor = c.danger,
                             onClick = { showSpeedPinDialog = true },
                             modifier = Modifier
                                 .weight(1f)
@@ -329,8 +341,8 @@ fun HudScreen(
                         )
                         PinActionButton(
                             text = stringResource(R.string.pin_residential_start),
-                            containerColor = AmberCautionDeep,
-                            borderColor = AmberCaution,
+                            containerColor = c.cautionDeep,
+                            borderColor = c.caution,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.RESIDENTIAL_START,
@@ -345,8 +357,8 @@ fun HudScreen(
                         )
                         PinActionButton(
                             text = stringResource(R.string.pin_residential_end),
-                            containerColor = EmeraldSafeDeep,
-                            borderColor = EmeraldSafe,
+                            containerColor = c.accentDeep,
+                            borderColor = c.accent,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.RESIDENTIAL_END,
@@ -367,8 +379,8 @@ fun HudScreen(
                     ) {
                         PinActionButton(
                             text = stringResource(R.string.pin_camera),
-                            containerColor = TelemetryCyanDeep,
-                            borderColor = TelemetryBlue,
+                            containerColor = c.secondaryDeep,
+                            borderColor = c.primaryAction,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.SPEED_CAMERA,
@@ -383,8 +395,8 @@ fun HudScreen(
                         )
                         PinActionButton(
                             text = stringResource(R.string.pin_traffic_light),
-                            containerColor = AmberCautionDeep,
-                            borderColor = AmberCaution,
+                            containerColor = c.cautionDeep,
+                            borderColor = c.caution,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.TRAFFIC_LIGHT,
@@ -399,8 +411,8 @@ fun HudScreen(
                         )
                         PinActionButton(
                             text = stringResource(R.string.pin_no_overtaking),
-                            containerColor = CrimsonAlertDeep,
-                            borderColor = CrimsonAlert,
+                            containerColor = c.dangerDeep,
+                            borderColor = c.danger,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.NO_OVERTAKING,
@@ -421,8 +433,8 @@ fun HudScreen(
                     ) {
                         PinActionButton(
                             text = stringResource(R.string.pin_no_stopping),
-                            containerColor = CrimsonAlertDeep,
-                            borderColor = CrimsonAlert,
+                            containerColor = c.dangerDeep,
+                            borderColor = c.danger,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.NO_STOPPING,
@@ -437,8 +449,8 @@ fun HudScreen(
                         )
                         PinActionButton(
                             text = stringResource(R.string.pin_no_parking),
-                            containerColor = TelemetryCyanDeep,
-                            borderColor = TelemetryCyan,
+                            containerColor = c.secondaryDeep,
+                            borderColor = c.secondary,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.NO_PARKING,
@@ -453,8 +465,8 @@ fun HudScreen(
                         )
                         PinActionButton(
                             text = stringResource(R.string.pin_no_left),
-                            containerColor = CrimsonAlertDeep,
-                            borderColor = CrimsonAlert,
+                            containerColor = c.dangerDeep,
+                            borderColor = c.danger,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.NO_LEFT_TURN,
@@ -475,8 +487,8 @@ fun HudScreen(
                     ) {
                         PinActionButton(
                             text = stringResource(R.string.pin_no_uturn),
-                            containerColor = AmberCautionDeep,
-                            borderColor = AmberCaution,
+                            containerColor = c.cautionDeep,
+                            borderColor = c.caution,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.NO_U_TURN,
@@ -491,8 +503,8 @@ fun HudScreen(
                         )
                         PinActionButton(
                             text = stringResource(R.string.pin_no_entry),
-                            containerColor = CrimsonAlertDeep,
-                            borderColor = CrimsonAlert,
+                            containerColor = c.dangerDeep,
+                            borderColor = c.danger,
                             onClick = {
                                 onPinLocation(
                                     AlertKind.NO_ENTRY,
@@ -511,11 +523,11 @@ fun HudScreen(
 
             // 5. Home Simulation Mode Card
             Surface(
-                color = CockpitSurface,
-                shape = RoundedCornerShape(20.dp),
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
                 border = BorderStroke(
-                    width = 1.dp,
-                    color = if (state.simMode) SimIndigo else SimIndigo.copy(alpha = 0.45f)
+                    width = if (c.isGlass) 1.2.dp else 1.dp,
+                    color = if (state.simMode) c.simAccent else c.simAccent.copy(alpha = 0.45f)
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -530,19 +542,27 @@ fun HudScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Science,
-                                contentDescription = null,
-                                tint = SimIndigo,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(c.simAccent.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Science,
+                                    contentDescription = null,
+                                    tint = c.simAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                             Text(
                                 text = stringResource(R.string.sim_section_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = SimIndigo
+                                color = c.simAccent
                             )
                         }
                         Switch(
@@ -550,7 +570,7 @@ fun HudScreen(
                             onCheckedChange = { onToggleSimMode() },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = SignWhite,
-                                checkedTrackColor = SimIndigo
+                                checkedTrackColor = c.simAccent
                             ),
                             modifier = Modifier.testTag("sim_mode_switch")
                         )
@@ -566,13 +586,13 @@ fun HudScreen(
                                 Text(
                                     text = stringResource(R.string.sim_speed_label),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary
+                                    color = c.textSecondary
                                 )
                                 Text(
                                     text = "${state.simSpeedKmh} km/h",
                                     fontFamily = JetBrainsMonoFamily,
                                     fontWeight = FontWeight.Bold,
-                                    color = EmeraldSafe
+                                    color = c.accent
                                 )
                             }
 
@@ -581,8 +601,8 @@ fun HudScreen(
                                 onValueChange = { onSimSpeedChange(it.roundToInt()) },
                                 valueRange = 0f..120f,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = SimIndigo,
-                                    activeTrackColor = SimIndigo
+                                    thumbColor = c.simAccent,
+                                    activeTrackColor = c.simAccent
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -685,13 +705,13 @@ fun HudScreen(
                 Text(
                     text = state.gpsStatus,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextMuted,
+                    color = c.textMuted,
                     textAlign = TextAlign.Center
                 )
                 Text(
                     text = stringResource(R.string.hud_author_footer),
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = c.textSecondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.testTag("hud_author_footer")
                 )
@@ -720,15 +740,17 @@ private fun SpeedLimitPinDialog(
     onDismiss: () -> Unit,
     onSelectSpeed: (Int) -> Unit
 ) {
+    val c = VietDriveTheme.colors
     val speedOptions = listOf(40, 50, 60, 70, 80, 90, 100, 120)
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CockpitSurface,
+        containerColor = if (c.isGlass) c.chromeBar else c.surface,
+        shape = RoundedCornerShape(26.dp),
         title = {
             Text(
                 text = stringResource(R.string.pin_speed_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary
+                color = c.textPrimary
             )
         },
         text = {
@@ -741,9 +763,9 @@ private fun SpeedLimitPinDialog(
                         rowValues.forEach { spd ->
                             Surface(
                                 onClick = { onSelectSpeed(spd) },
-                                shape = RoundedCornerShape(14.dp),
-                                color = CockpitSurfaceHigh,
-                                border = BorderStroke(1.dp, CockpitOutline),
+                                shape = RoundedCornerShape(18.dp),
+                                color = c.surfaceHigh,
+                                border = BorderStroke(1.dp, c.outline),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 64.dp)
@@ -768,7 +790,7 @@ private fun SpeedLimitPinDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Đóng", color = TextSecondary)
+                Text("Đóng", color = c.textSecondary)
             }
         }
     )
@@ -779,26 +801,27 @@ private fun CockpitSpeedometerCard(
     state: VietDriveUiState,
     onToggleUrban: () -> Unit
 ) {
+    val c = VietDriveTheme.colors
     val speedColor by animateColorAsState(
         targetValue = when {
-            state.isOverspeed -> CrimsonAlert
-            state.isNearLimit -> AmberCaution
-            else -> EmeraldSafe
+            state.isOverspeed -> c.danger
+            state.isNearLimit -> c.caution
+            else -> c.accent
         },
         label = "hud_speed_color"
     )
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            state.isOverspeed -> CrimsonAlert
-            state.isNearLimit -> AmberCaution.copy(alpha = 0.7f)
-            else -> CockpitOutline
+            state.isOverspeed -> c.danger
+            state.isNearLimit -> c.caution.copy(alpha = 0.75f)
+            else -> c.outline
         },
         label = "hud_card_border"
     )
 
     val cardBg by animateColorAsState(
-        targetValue = if (state.isOverspeed) CrimsonAlertDeep else CockpitSurface,
+        targetValue = if (state.isOverspeed) c.dangerDeep else c.surface,
         label = "hud_card_bg"
     )
 
@@ -807,8 +830,8 @@ private fun CockpitSpeedometerCard(
 
     Surface(
         color = cardBg,
-        shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(2.dp, borderColor),
+        shape = RoundedCornerShape(30.dp),
+        border = BorderStroke(if (c.isGlass) 1.5.dp else 2.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("hud_speedometer_card")
@@ -820,7 +843,7 @@ private fun CockpitSpeedometerCard(
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                speedColor.copy(alpha = 0.16f),
+                                speedColor.copy(alpha = 0.18f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.34f, size.height * 0.5f),
@@ -841,14 +864,13 @@ private fun CockpitSpeedometerCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(
-                        modifier = Modifier
-                            .size(164.dp)
+                        modifier = Modifier.size(164.dp)
                     ) {
                         val strokeW = 10.dp.toPx()
                         val inset = strokeW / 2f
                         val arcSize = Size(size.width - strokeW, size.height - strokeW)
                         drawArc(
-                            color = CockpitOutline.copy(alpha = 0.45f),
+                            color = c.outline.copy(alpha = 0.45f),
                             startAngle = 140f,
                             sweepAngle = 260f,
                             useCenter = false,
@@ -878,7 +900,7 @@ private fun CockpitSpeedometerCard(
                         Text(
                             text = stringResource(R.string.kmh_unit),
                             style = MaterialTheme.typography.labelLarge,
-                            color = TextSecondary
+                            color = c.textSecondary
                         )
                     }
                 }
@@ -899,25 +921,25 @@ private fun CockpitSpeedometerCard(
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(CockpitSurfaceHigh)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(c.surfaceHigh)
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = state.limitSourceLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
+                            color = c.textSecondary
                         )
                     }
 
                     // Live QCVN 41 R.420 / R.421 Residential Zone Road Sign (clickable to toggle)
                     Surface(
                         onClick = onToggleUrban,
-                        color = if (state.settings.isUrban) AmberCautionDeep else TelemetryCyanDeep,
-                        shape = RoundedCornerShape(12.dp),
+                        color = if (state.settings.isUrban) c.cautionDeep else c.secondaryDeep,
+                        shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(
                             1.dp,
-                            if (state.settings.isUrban) AmberCaution else TelemetryCyan
+                            if (state.settings.isUrban) c.caution else c.secondary
                         ),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -944,7 +966,7 @@ private fun CockpitSpeedometerCard(
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (state.settings.isUrban) AmberOnContainer else TelemetryCyan,
+                                color = if (state.settings.isUrban) c.cautionOnContainer else c.secondary,
                                 maxLines = 1
                             )
                         }
@@ -967,23 +989,31 @@ private fun QuickToggleTile(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
-        modifier = modifier.heightIn(min = 56.dp)
+        modifier = modifier.heightIn(min = 64.dp)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(contentColor.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
@@ -1005,9 +1035,10 @@ private fun PinActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = VietDriveTheme.colors
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier.heightIn(min = 48.dp)
@@ -1020,7 +1051,7 @@ private fun PinActionButton(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary,
+                color = c.textPrimary,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1035,13 +1066,15 @@ private fun SimActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = VietDriveTheme.colors
     Button(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = SimIndigoDeep,
-            contentColor = TextPrimary
+            containerColor = c.simDeep,
+            contentColor = c.textPrimary
         ),
+        border = BorderStroke(1.dp, c.simAccent.copy(alpha = 0.4f)),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
         modifier = modifier.heightIn(min = 48.dp)
     ) {

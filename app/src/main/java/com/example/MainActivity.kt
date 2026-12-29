@@ -35,21 +35,24 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -70,6 +73,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -80,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.util.Consumer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.AppThemeMode
 import com.example.model.VietDriveTab
 import com.example.ui.components.FloatingAlertBanner
 import com.example.ui.components.OverspeedBanner
@@ -88,18 +95,17 @@ import com.example.ui.screens.CameraAiScreen
 import com.example.ui.screens.DataVaultScreen
 import com.example.ui.screens.HudScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.theme.CockpitObsidian
-import com.example.ui.theme.CockpitOutline
-import com.example.ui.theme.CockpitSurface
-import com.example.ui.theme.CockpitSurfaceHigh
-import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.EmeraldSafe
-import com.example.ui.theme.EmeraldSafeDeep
+import com.example.ui.theme.GlassBgBottom
+import com.example.ui.theme.GlassBgMid
+import com.example.ui.theme.GlassBgTop
+import com.example.ui.theme.GlassOrbCyan
+import com.example.ui.theme.GlassOrbTeal
+import com.example.ui.theme.GlassOrbViolet
 import com.example.ui.theme.SignWhite
-import com.example.ui.theme.SimIndigo
-import com.example.ui.theme.TelemetryBlue
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.TerracottaAccent
+import com.example.ui.theme.TerracottaSand
 import com.example.ui.theme.VietDriveGuardTheme
+import com.example.ui.theme.VietDriveTheme
 import com.example.viewmodel.VietDriveUiState
 import com.example.viewmodel.VietDriveViewModel
 
@@ -125,9 +131,9 @@ class MainActivity : ComponentActivity() {
         })
 
         setContent {
-            VietDriveGuardTheme {
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+            VietDriveGuardTheme(themeMode = state.settings.themeMode) {
                 if (isInPipModeState) {
                     PipHudView(state = state)
                 } else {
@@ -165,6 +171,7 @@ private fun VietDriveAppShell(
     viewModel: VietDriveViewModel,
     onEnterPip: () -> Boolean
 ) {
+    val c = VietDriveTheme.colors
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -248,13 +255,79 @@ private fun VietDriveAppShell(
         }
     }
 
+    val backdropBrush = when (c.mode) {
+        AppThemeMode.GLASS -> Brush.verticalGradient(
+            listOf(GlassBgTop, GlassBgMid, GlassBgBottom)
+        )
+        AppThemeMode.TERRACOTTA -> Brush.verticalGradient(
+            listOf(c.background, c.backgroundGradientEnd, c.background)
+        )
+        AppThemeMode.DEFAULT -> Brush.verticalGradient(
+            listOf(c.background, c.backgroundGradientEnd)
+        )
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(CockpitObsidian)
+            .background(backdropBrush)
+            .drawBehind {
+                when (c.mode) {
+                    AppThemeMode.GLASS -> {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(GlassOrbCyan.copy(alpha = 0.28f), Color.Transparent),
+                                center = Offset(size.width * 0.14f, size.height * 0.18f),
+                                radius = size.width * 0.62f
+                            ),
+                            radius = size.width * 0.62f,
+                            center = Offset(size.width * 0.14f, size.height * 0.18f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(GlassOrbViolet.copy(alpha = 0.26f), Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.48f),
+                                radius = size.width * 0.68f
+                            ),
+                            radius = size.width * 0.68f,
+                            center = Offset(size.width * 0.88f, size.height * 0.48f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(GlassOrbTeal.copy(alpha = 0.20f), Color.Transparent),
+                                center = Offset(size.width * 0.30f, size.height * 0.84f),
+                                radius = size.width * 0.56f
+                            ),
+                            radius = size.width * 0.56f,
+                            center = Offset(size.width * 0.30f, size.height * 0.84f)
+                        )
+                    }
+                    AppThemeMode.TERRACOTTA -> {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(TerracottaAccent.copy(alpha = 0.16f), Color.Transparent),
+                                center = Offset(size.width * 0.82f, size.height * 0.16f),
+                                radius = size.width * 0.62f
+                            ),
+                            radius = size.width * 0.62f,
+                            center = Offset(size.width * 0.82f, size.height * 0.16f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(TerracottaSand.copy(alpha = 0.10f), Color.Transparent),
+                                center = Offset(size.width * 0.16f, size.height * 0.80f),
+                                radius = size.width * 0.55f
+                            ),
+                            radius = size.width * 0.55f,
+                            center = Offset(size.width * 0.16f, size.height * 0.80f)
+                        )
+                    }
+                    AppThemeMode.DEFAULT -> Unit
+                }
+            }
             .then(
                 if (state.isOverspeed) {
-                    Modifier.border(4.dp, CrimsonAlert)
+                    Modifier.border(4.dp, c.danger)
                 } else {
                     Modifier
                 }
@@ -270,6 +343,7 @@ private fun VietDriveAppShell(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     VietDriveTopBar(
                         state = state,
+                        onCycleTheme = viewModel::cycleThemeMode,
                         onEnterPip = handleEnterPip
                     )
                     OverspeedBanner(
@@ -348,6 +422,7 @@ private fun VietDriveAppShell(
 
                         VietDriveTab.SETTINGS -> SettingsScreen(
                             state = state,
+                            onSelectTheme = viewModel::setThemeMode,
                             onToleranceChange = viewModel::setTolerance,
                             onToggleVoice = viewModel::toggleVoice,
                             onToggleBeep = viewModel::toggleBeep,
@@ -377,12 +452,14 @@ private fun VietDriveAppShell(
 @Composable
 private fun VietDriveTopBar(
     state: VietDriveUiState,
+    onCycleTheme: () -> Unit,
     onEnterPip: () -> Unit
 ) {
+    val c = VietDriveTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(CockpitSurface)
+            .background(c.chromeBar)
             .statusBarsPadding()
     ) {
         Row(
@@ -400,7 +477,7 @@ private fun VietDriveTopBar(
                     text = stringResource(R.string.top_bar_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = EmeraldSafe,
+                    color = c.accent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("top_bar_title_text")
@@ -410,11 +487,11 @@ private fun VietDriveTopBar(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        color = if (state.simMode) SimIndigo.copy(alpha = 0.25f) else CockpitSurfaceHigh,
-                        shape = RoundedCornerShape(8.dp),
+                        color = if (state.simMode) c.simAccent.copy(alpha = 0.25f) else c.surfaceHigh,
+                        shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(
                             1.dp,
-                            if (state.simMode) SimIndigo else CockpitOutline
+                            if (state.simMode) c.simAccent else c.outline
                         )
                     ) {
                         val badgeText = when {
@@ -425,8 +502,8 @@ private fun VietDriveTopBar(
                         Text(
                             text = badgeText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (state.simMode) SignWhite else TextSecondary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            color = if (state.simMode) SignWhite else c.textSecondary,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                     Text(
@@ -436,29 +513,47 @@ private fun VietDriveTopBar(
                             state.roadName
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
+                        color = c.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
+            Spacer(modifier = Modifier.width(6.dp))
+
+            // 1-Tap Quick Theme Switcher Icon Button (48.dp rounded pill)
+            IconButton(
+                onClick = onCycleTheme,
+                modifier = Modifier
+                    .background(c.surfaceHigh, CircleShape)
+                    .border(1.dp, c.outline, CircleShape)
+                    .testTag("top_bar_cycle_theme_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Palette,
+                    contentDescription = stringResource(R.string.cd_cycle_theme),
+                    tint = c.accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
             Spacer(modifier = Modifier.width(8.dp))
 
             Button(
                 onClick = onEnterPip,
-                colors = ButtonDefaults.buttonColors(containerColor = TelemetryBlue),
-                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = c.primaryAction),
+                shape = RoundedCornerShape(18.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("pip_floating_button")
             ) {
                 Icon(
-                    imageVector = Icons.Default.PictureInPictureAlt,
+                    imageVector = Icons.Rounded.PictureInPictureAlt,
                     contentDescription = stringResource(R.string.cd_pip_mode),
                     tint = SignWhite,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = "  PiP",
@@ -467,7 +562,7 @@ private fun VietDriveTopBar(
                 )
             }
         }
-        HorizontalDivider(color = CockpitOutline)
+        HorizontalDivider(color = c.outline)
     }
 }
 
@@ -476,8 +571,9 @@ private fun VietDriveBottomNavBar(
     activeTab: VietDriveTab,
     onSelectTab: (VietDriveTab) -> Unit
 ) {
+    val c = VietDriveTheme.colors
     NavigationBar(
-        containerColor = CockpitSurface,
+        containerColor = c.chromeBar,
         windowInsets = WindowInsets.navigationBars
     ) {
         VietDriveTab.entries.forEach { tab ->
@@ -501,11 +597,11 @@ private fun VietDriveBottomNavBar(
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = EmeraldSafe,
-                    selectedTextColor = EmeraldSafe,
-                    indicatorColor = EmeraldSafeDeep,
-                    unselectedIconColor = TextSecondary,
-                    unselectedTextColor = TextSecondary
+                    selectedIconColor = c.accent,
+                    selectedTextColor = c.accent,
+                    indicatorColor = c.accentDeep,
+                    unselectedIconColor = c.textSecondary,
+                    unselectedTextColor = c.textSecondary
                 ),
                 modifier = Modifier.testTag("nav_tab_${tab.id}")
             )
@@ -518,8 +614,9 @@ private fun VietDriveNavRail(
     activeTab: VietDriveTab,
     onSelectTab: (VietDriveTab) -> Unit
 ) {
+    val c = VietDriveTheme.colors
     NavigationRail(
-        containerColor = CockpitSurface
+        containerColor = c.chromeBar
     ) {
         VietDriveTab.entries.forEach { tab ->
             val selected = activeTab == tab
@@ -539,11 +636,11 @@ private fun VietDriveNavRail(
                     )
                 },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = EmeraldSafe,
-                    selectedTextColor = EmeraldSafe,
-                    indicatorColor = EmeraldSafeDeep,
-                    unselectedIconColor = TextSecondary,
-                    unselectedTextColor = TextSecondary
+                    selectedIconColor = c.accent,
+                    selectedTextColor = c.accent,
+                    indicatorColor = c.accentDeep,
+                    unselectedIconColor = c.textSecondary,
+                    unselectedTextColor = c.textSecondary
                 ),
                 modifier = Modifier.testTag("nav_rail_${tab.id}")
             )
@@ -552,8 +649,8 @@ private fun VietDriveNavRail(
 }
 
 private fun tabIcon(tab: VietDriveTab, selected: Boolean) = when (tab) {
-    VietDriveTab.HUD -> if (selected) Icons.Filled.Speed else Icons.Outlined.Speed
-    VietDriveTab.CAMERA -> if (selected) Icons.Filled.CameraAlt else Icons.Outlined.CameraAlt
-    VietDriveTab.DATA -> if (selected) Icons.Filled.Storage else Icons.Outlined.Storage
-    VietDriveTab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
+    VietDriveTab.HUD -> if (selected) Icons.Rounded.Speed else Icons.Outlined.Speed
+    VietDriveTab.CAMERA -> if (selected) Icons.Rounded.CameraAlt else Icons.Outlined.CameraAlt
+    VietDriveTab.DATA -> if (selected) Icons.Rounded.Storage else Icons.Outlined.Storage
+    VietDriveTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
 }

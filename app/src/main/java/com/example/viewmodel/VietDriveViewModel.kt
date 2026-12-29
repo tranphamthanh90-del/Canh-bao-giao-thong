@@ -18,6 +18,7 @@ import com.example.data.UserSettings
 import com.example.data.VietDriveDatabase
 import com.example.model.ActiveAlert
 import com.example.model.AlertKind
+import com.example.model.AppThemeMode
 import com.example.model.GpsReading
 import com.example.model.PointSource
 import com.example.model.RoadPoint
@@ -364,6 +365,20 @@ class VietDriveViewModel(
 
     fun setTolerance(kmh: Int) {
         viewModelScope.launch { prefsRepository.setTolerance(kmh) }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            prefsRepository.setThemeMode(mode)
+            _uiState.update { it.copy(bannerNotice = "Đã chuyển chủ đề: ${mode.label}") }
+        }
+    }
+
+    fun cycleThemeMode() {
+        val all = AppThemeMode.entries
+        val current = _uiState.value.settings.themeMode
+        val next = all[(all.indexOf(current) + 1) % all.size]
+        setThemeMode(next)
     }
 
     // ---- Simulation Mode ----

@@ -1,15 +1,16 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,15 +18,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,19 +57,9 @@ import com.example.R
 import com.example.model.AlertKind
 import com.example.model.RoadPoint
 import com.example.ui.components.SignBadge
-import com.example.ui.theme.CockpitObsidian
-import com.example.ui.theme.CockpitOutline
-import com.example.ui.theme.CockpitSurface
-import com.example.ui.theme.CockpitSurfaceHigh
-import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.EmeraldSafe
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SignWhite
-import com.example.ui.theme.TelemetryBlue
-import com.example.ui.theme.TelemetryCyan
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.VietDriveTheme
 import com.example.viewmodel.VietDriveUiState
 import java.util.Locale
 
@@ -79,6 +72,7 @@ fun DataVaultScreen(
     onDeletePoint: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = VietDriveTheme.colors
     var showAddDialog by remember { mutableStateOf(false) }
 
     Box(
@@ -97,7 +91,7 @@ fun DataVaultScreen(
                     Text(
                         text = stringResource(R.string.data_vault_title_format, state.customPoints.size),
                         style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary
+                        color = c.textPrimary
                     )
 
                     Row(
@@ -106,8 +100,8 @@ fun DataVaultScreen(
                     ) {
                         Button(
                             onClick = onImportJson,
-                            colors = ButtonDefaults.buttonColors(containerColor = TelemetryBlue),
-                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = c.primaryAction),
+                            shape = RoundedCornerShape(18.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -115,18 +109,18 @@ fun DataVaultScreen(
                                 .testTag("import_json_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Upload,
+                                imageVector = Icons.Rounded.Upload,
                                 contentDescription = null,
                                 tint = SignWhite,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Text("  " + stringResource(R.string.data_import_json), color = SignWhite)
                         }
 
                         OutlinedButton(
                             onClick = onExportJson,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, CockpitOutline),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, c.outline),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -134,56 +128,64 @@ fun DataVaultScreen(
                                 .testTag("export_json_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Download,
+                                imageVector = Icons.Rounded.Download,
                                 contentDescription = null,
-                                tint = TextPrimary,
-                                modifier = Modifier.size(16.dp)
+                                tint = c.textPrimary,
+                                modifier = Modifier.size(18.dp)
                             )
-                            Text("  " + stringResource(R.string.data_export_json), color = TextPrimary)
+                            Text("  " + stringResource(R.string.data_export_json), color = c.textPrimary)
                         }
 
                         Button(
                             onClick = { showAddDialog = true },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = EmeraldSafe,
-                                contentColor = CockpitObsidian
+                                containerColor = c.accent,
+                                contentColor = c.onAccent
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("add_point_dialog_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Add,
+                                imageVector = Icons.Rounded.Add,
                                 contentDescription = stringResource(R.string.data_add_point),
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
                     // OSM Nearby Telemetry Pill
                     Surface(
-                        color = CockpitSurfaceHigh,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, CockpitOutline),
+                        color = c.surfaceHigh,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, c.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Map,
-                                contentDescription = null,
-                                tint = TelemetryCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(c.secondary.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Map,
+                                    contentDescription = null,
+                                    tint = c.secondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Text(
                                 text = stringResource(R.string.data_osm_nearby_format, state.osmPoints.size),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = c.textSecondary
                             )
                         }
                     }
@@ -193,26 +195,34 @@ fun DataVaultScreen(
             if (state.customPoints.isEmpty()) {
                 item {
                     Surface(
-                        color = CockpitSurface,
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, CockpitOutline),
+                        color = c.surface,
+                        shape = RoundedCornerShape(24.dp),
+                        border = BorderStroke(1.dp, c.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Place,
-                                contentDescription = null,
-                                tint = TextMuted,
-                                modifier = Modifier.size(40.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(c.surfaceHigh),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Place,
+                                    contentDescription = null,
+                                    tint = c.textMuted,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
                             Text(
                                 text = stringResource(R.string.data_empty_hint),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary,
+                                color = c.textSecondary,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -247,10 +257,11 @@ private fun RoadPointCard(
     point: RoadPoint,
     onDelete: () -> Unit
 ) {
+    val c = VietDriveTheme.colors
     Surface(
-        color = CockpitSurface,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, CockpitOutline),
+        color = c.surface,
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(if (c.isGlass) 1.2.dp else 1.dp, c.outline),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("road_point_card_${point.id}")
@@ -272,31 +283,33 @@ private fun RoadPointCard(
                 Text(
                     text = point.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary
+                    color = c.textPrimary
                 )
                 Text(
                     text = String.format(Locale.US, "%.5f, %.5f", point.lat, point.lng),
                     fontFamily = JetBrainsMonoFamily,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary
+                    color = c.textSecondary
                 )
             }
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.testTag("delete_point_${point.id}")
+                modifier = Modifier
+                    .background(c.danger.copy(alpha = 0.14f), CircleShape)
+                    .testTag("delete_point_${point.id}")
             ) {
                 Icon(
-                    imageVector = Icons.Default.DeleteOutline,
+                    imageVector = Icons.Rounded.DeleteOutline,
                     contentDescription = stringResource(R.string.cd_delete_point),
-                    tint = CrimsonAlert,
-                    modifier = Modifier.size(22.dp)
+                    tint = c.danger,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddRoadPointDialog(
     defaultLat: Double,
@@ -304,6 +317,7 @@ private fun AddRoadPointDialog(
     onDismiss: () -> Unit,
     onConfirm: (AlertKind, String, Double, Double, Int?) -> Unit
 ) {
+    val c = VietDriveTheme.colors
     var selectedKind by remember { mutableStateOf(AlertKind.SPEED_CAMERA) }
     var title by remember { mutableStateOf(AlertKind.SPEED_CAMERA.defaultTitle) }
     var latText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLat)) }
@@ -327,7 +341,8 @@ private fun AddRoadPointDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CockpitSurface,
+        containerColor = if (c.isGlass) c.chromeBar else c.surface,
+        shape = RoundedCornerShape(26.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -341,7 +356,7 @@ private fun AddRoadPointDialog(
                 Text(
                     text = "Thêm điểm cảnh báo",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
+                    color = c.textPrimary
                 )
             }
         },
@@ -350,7 +365,7 @@ private fun AddRoadPointDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                androidx.compose.foundation.layout.FlowRow(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -361,6 +376,7 @@ private fun AddRoadPointDialog(
                                 selectedKind = kind
                                 title = kind.defaultTitle
                             },
+                            shape = RoundedCornerShape(14.dp),
                             label = { Text(kind.shortLabel) }
                         )
                     }
@@ -371,11 +387,12 @@ private fun AddRoadPointDialog(
                     onValueChange = { title = it },
                     label = { Text("Tên cảnh báo") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 if (selectedKind == AlertKind.SPEED_LIMIT) {
-                    androidx.compose.foundation.layout.FlowRow(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -386,15 +403,17 @@ private fun AddRoadPointDialog(
                                     speedText = spd.toString()
                                     title = "GIỚI HẠN TỐC ĐỘ $spd KM/H"
                                 },
+                                shape = RoundedCornerShape(14.dp),
                                 label = { Text("$spd km/h") }
                             )
                         }
                     }
                     OutlinedTextField(
                         value = speedText,
-                        onValueChange = { speedText = it.filter { c -> c.isDigit() } },
+                        onValueChange = { speedText = it.filter { ch -> ch.isDigit() } },
                         label = { Text("Giới hạn tốc độ (km/h)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -405,6 +424,7 @@ private fun AddRoadPointDialog(
                         onValueChange = { latText = it },
                         label = { Text("Vĩ độ (Lat)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
@@ -412,6 +432,7 @@ private fun AddRoadPointDialog(
                         onValueChange = { lngText = it },
                         label = { Text("Kinh độ (Lng)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -427,9 +448,10 @@ private fun AddRoadPointDialog(
                     } else null
                     onConfirm(selectedKind, title, lat, lng, speedVal)
                 },
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = EmeraldSafe,
-                    contentColor = CockpitObsidian
+                    containerColor = c.accent,
+                    contentColor = c.onAccent
                 )
             ) {
                 Text("Lưu điểm", fontWeight = FontWeight.Bold)
@@ -437,7 +459,7 @@ private fun AddRoadPointDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Hủy", color = TextSecondary)
+                Text("Hủy", color = c.textSecondary)
             }
         }
     )

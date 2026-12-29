@@ -23,13 +23,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -53,18 +54,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
-import com.example.ui.theme.AmberCaution
-import com.example.ui.theme.AmberCautionDeep
-import com.example.ui.theme.AmberOnContainer
-import com.example.ui.theme.CockpitObsidian
-import com.example.ui.theme.CockpitOutline
-import com.example.ui.theme.CockpitSurface
-import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.EmeraldOnContainer
-import com.example.ui.theme.EmeraldSafe
 import com.example.ui.theme.SignWhite
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.VietDriveTheme
 import com.example.viewmodel.VietDriveUiState
 import java.util.concurrent.Executors
 
@@ -79,6 +70,8 @@ fun CameraAiScreen(
     onRunSampleScan: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = VietDriveTheme.colors
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -100,7 +93,7 @@ fun CameraAiScreen(
                 Text(
                     text = stringResource(R.string.camera_title),
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = c.textPrimary,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -113,16 +106,16 @@ fun CameraAiScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (state.cameraOn) CrimsonAlert else EmeraldSafe,
-                        contentColor = if (state.cameraOn) SignWhite else CockpitObsidian
+                        containerColor = if (state.cameraOn) c.danger else c.accent,
+                        contentColor = if (state.cameraOn) SignWhite else c.onAccent
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("toggle_camera_ai_button")
                 ) {
                     Icon(
-                        imageVector = if (state.cameraOn) Icons.Default.VideocamOff else Icons.Default.CameraAlt,
+                        imageVector = if (state.cameraOn) Icons.Rounded.VideocamOff else Icons.Rounded.CameraAlt,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -140,9 +133,9 @@ fun CameraAiScreen(
             // Transparent Firebase AI Logic notice when Firebase setup was declined
             if (!state.isLiveAiConnected) {
                 Surface(
-                    color = AmberCautionDeep,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, AmberCaution),
+                    color = c.cautionDeep,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, c.caution),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("camera_firebase_notice")
@@ -152,22 +145,30 @@ fun CameraAiScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Top
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = AmberCaution,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(c.caution.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = null,
+                                tint = c.caution,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = stringResource(R.string.camera_firebase_notice_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = AmberOnContainer
+                                color = c.cautionOnContainer
                             )
                             Text(
                                 text = stringResource(R.string.camera_firebase_notice_body),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextPrimary
+                                color = c.textPrimary
                             )
                         }
                     }
@@ -179,8 +180,8 @@ fun CameraAiScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(CockpitSurface)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(c.surface)
                     .testTag("camera_preview_container"),
                 contentAlignment = Alignment.Center
             ) {
@@ -195,23 +196,32 @@ fun CameraAiScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.CameraAlt,
-                            contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(48.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(CircleShape)
+                                .background(c.surfaceHigh),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CameraAlt,
+                                contentDescription = null,
+                                tint = c.textSecondary,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = stringResource(R.string.camera_idle_hint),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
+                            color = c.textSecondary,
                             textAlign = TextAlign.Center
                         )
                         if (!state.cameraPermissionGranted) {
                             Spacer(modifier = Modifier.height(14.dp))
                             OutlinedButton(
                                 onClick = onRequestCameraPermission,
+                                shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("grant_camera_permission_button")
@@ -224,9 +234,9 @@ fun CameraAiScreen(
 
                 // Live AI status overlay strip
                 Surface(
-                    color = CockpitObsidian.copy(alpha = 0.82f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, CockpitOutline),
+                    color = c.chromeBar.copy(alpha = 0.86f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, c.outline),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -235,7 +245,7 @@ fun CameraAiScreen(
                     Text(
                         text = state.aiStatus,
                         style = MaterialTheme.typography.labelMedium,
-                        color = EmeraldOnContainer,
+                        color = c.accentOnContainer,
                         modifier = Modifier
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                             .testTag("camera_ai_status_text")
@@ -246,22 +256,22 @@ fun CameraAiScreen(
             // Interactive Sample Scan button so user can verify QCVN 41 sign trigger even indoors
             OutlinedButton(
                 onClick = onRunSampleScan,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, EmeraldSafe.copy(alpha = 0.7f)),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, c.accent.copy(alpha = 0.7f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 50.dp)
                     .testTag("run_sample_sign_scan_button")
             ) {
                 Icon(
-                    imageVector = Icons.Default.AutoAwesome,
+                    imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
-                    tint = EmeraldSafe,
+                    tint = c.accent,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = "  " + stringResource(R.string.camera_sample_scan),
-                    color = TextPrimary,
+                    color = c.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
             }

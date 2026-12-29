@@ -4,29 +4,37 @@ import android.content.Intent
 import android.net.Uri
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Gavel
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -43,25 +51,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.AmberCaution
-import com.example.ui.theme.AmberCautionDeep
-import com.example.ui.theme.AmberOnContainer
-import com.example.ui.theme.CockpitObsidian
-import com.example.ui.theme.CockpitOutline
-import com.example.ui.theme.CockpitSurface
-import com.example.ui.theme.EmeraldSafe
+import com.example.model.AppThemeMode
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.SignWhite
-import com.example.ui.theme.TelemetryBlue
-import com.example.ui.theme.TelemetryCyan
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.VietDriveTheme
+import com.example.ui.theme.paletteFor
 import com.example.viewmodel.VietDriveUiState
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -70,6 +75,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(
     state: VietDriveUiState,
+    onSelectTheme: (AppThemeMode) -> Unit,
     onToleranceChange: (Int) -> Unit,
     onToggleVoice: () -> Unit,
     onToggleBeep: () -> Unit,
@@ -81,6 +87,9 @@ fun SettingsScreen(
     onEnterPipMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = VietDriveTheme.colors
+    val cardBorderWidth = if (c.isGlass) 1.2.dp else 1.dp
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -97,15 +106,57 @@ fun SettingsScreen(
             Text(
                 text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary
+                color = c.textPrimary
             )
 
-            // 0. Vietnamese Voice Alert Engine Card
+            // 0. Theme Selector Card (Mặc định, Cam đất, Glass)
+            Surface(
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(cardBorderWidth, c.accent.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_theme_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SectionIconHeader(
+                        icon = Icons.Rounded.Palette,
+                        title = stringResource(R.string.settings_theme_title),
+                        tint = c.accent
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_theme_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.textSecondary
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AppThemeMode.entries.forEach { mode ->
+                            ThemePreviewTile(
+                                mode = mode,
+                                selected = state.settings.themeMode == mode,
+                                onClick = { onSelectTheme(mode) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("theme_option_${mode.id}")
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 1. Vietnamese Voice Alert Engine Card
             val ttsContext = LocalContext.current
             Surface(
-                color = CockpitSurface,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, EmeraldSafe.copy(alpha = 0.5f)),
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(cardBorderWidth, c.accent.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_voice_card")
@@ -114,33 +165,22 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.RecordVoiceOver,
-                            contentDescription = null,
-                            tint = EmeraldSafe,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_voice_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
-                        )
-                    }
+                    SectionIconHeader(
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        title = stringResource(R.string.settings_voice_title),
+                        tint = c.accent
+                    )
 
                     // Live TTS engine diagnostic status badge
                     val voiceStatus = state.voiceEngineStatus
                     val statusTint = when {
-                        voiceStatus.isReady && voiceStatus.hasVietnameseVoice -> EmeraldSafe
-                        voiceStatus.engineError -> AmberCaution
-                        else -> TelemetryCyan
+                        voiceStatus.isReady && voiceStatus.hasVietnameseVoice -> c.accent
+                        voiceStatus.engineError -> c.caution
+                        else -> c.secondary
                     }
                     Surface(
                         color = statusTint.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, statusTint.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -176,7 +216,7 @@ fun SettingsScreen(
                         testTag = "settings_voice_near_limit_switch"
                     )
 
-                    HorizontalDivider(color = CockpitOutline)
+                    HorizontalDivider(color = c.outline)
 
                     // Speech Rate Slider
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -187,13 +227,13 @@ fun SettingsScreen(
                             Text(
                                 text = stringResource(R.string.settings_voice_rate),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = c.textSecondary
                             )
                             Text(
                                 text = String.format(Locale.US, "%.2fx", state.settings.voiceRate),
                                 fontFamily = JetBrainsMonoFamily,
                                 fontWeight = FontWeight.Bold,
-                                color = EmeraldSafe
+                                color = c.accent
                             )
                         }
                         Slider(
@@ -201,8 +241,8 @@ fun SettingsScreen(
                             onValueChange = onVoiceRateChange,
                             valueRange = 0.75f..1.5f,
                             colors = SliderDefaults.colors(
-                                thumbColor = EmeraldSafe,
-                                activeTrackColor = EmeraldSafe
+                                thumbColor = c.accent,
+                                activeTrackColor = c.accent
                             ),
                             modifier = Modifier.testTag("settings_voice_rate_slider")
                         )
@@ -217,13 +257,13 @@ fun SettingsScreen(
                             Text(
                                 text = stringResource(R.string.settings_voice_volume),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = c.textSecondary
                             )
                             Text(
                                 text = "${(state.settings.voiceVolume * 100f).roundToInt()}%",
                                 fontFamily = JetBrainsMonoFamily,
                                 fontWeight = FontWeight.Bold,
-                                color = TelemetryCyan
+                                color = c.secondary
                             )
                         }
                         Slider(
@@ -231,8 +271,8 @@ fun SettingsScreen(
                             onValueChange = onVoiceVolumeChange,
                             valueRange = 0.3f..1.0f,
                             colors = SliderDefaults.colors(
-                                thumbColor = TelemetryCyan,
-                                activeTrackColor = TelemetryCyan
+                                thumbColor = c.secondary,
+                                activeTrackColor = c.secondary
                             ),
                             modifier = Modifier.testTag("settings_voice_volume_slider")
                         )
@@ -244,7 +284,7 @@ fun SettingsScreen(
                         Text(
                             text = stringResource(R.string.settings_voice_picker),
                             style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary
+                            color = c.textSecondary
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -256,6 +296,7 @@ fun SettingsScreen(
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = { onSelectVoice(voice.name) },
+                                    shape = RoundedCornerShape(14.dp),
                                     label = { Text(voice.displayLabel) }
                                 )
                             }
@@ -264,9 +305,9 @@ fun SettingsScreen(
                         (state.voiceEngineStatus.isReady && !state.voiceEngineStatus.hasVietnameseVoice)
                     ) {
                         Surface(
-                            color = AmberCautionDeep,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, AmberCaution),
+                            color = c.cautionDeep,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, c.caution),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -280,7 +321,7 @@ fun SettingsScreen(
                                         stringResource(R.string.settings_voice_missing_vi)
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = AmberOnContainer
+                                    color = c.cautionOnContainer
                                 )
                                 OutlinedButton(
                                     onClick = {
@@ -295,24 +336,26 @@ fun SettingsScreen(
                                             }
                                         }
                                     },
+                                    shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 48.dp)
                                         .testTag("settings_install_vi_tts_button")
                                 ) {
-                                    Text(stringResource(R.string.settings_voice_install_vi), color = TextPrimary)
+                                    Text(stringResource(R.string.settings_voice_install_vi), color = c.textPrimary)
                                 }
                                 OutlinedButton(
                                     onClick = {
                                         val ttsSettingsIntent = Intent("com.android.settings.TTS_SETTINGS")
                                         runCatching { ttsContext.startActivity(ttsSettingsIntent) }
                                     },
+                                    shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 48.dp)
                                         .testTag("settings_open_tts_button")
                                 ) {
-                                    Text(stringResource(R.string.settings_voice_open_tts), color = TextPrimary)
+                                    Text(stringResource(R.string.settings_voice_open_tts), color = c.textPrimary)
                                 }
                             }
                         }
@@ -322,19 +365,19 @@ fun SettingsScreen(
                     Button(
                         onClick = onTestVoice,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = EmeraldSafe,
-                            contentColor = CockpitObsidian
+                            containerColor = c.accent,
+                            contentColor = c.onAccent
                         ),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 50.dp)
                             .testTag("settings_test_voice_button")
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Text(
                             text = "  " + stringResource(R.string.settings_voice_test_button),
@@ -344,11 +387,11 @@ fun SettingsScreen(
                 }
             }
 
-            // 1. Overspeed tolerance slider
+            // 2. Overspeed tolerance slider
             Surface(
-                color = CockpitSurface,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, CockpitOutline),
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(cardBorderWidth, c.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -360,27 +403,16 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Speed,
-                                contentDescription = null,
-                                tint = EmeraldSafe,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_tolerance_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary
-                            )
-                        }
+                        SectionIconHeader(
+                            icon = Icons.Rounded.Speed,
+                            title = stringResource(R.string.settings_tolerance_title),
+                            tint = c.accent
+                        )
                         Text(
                             text = "+${state.settings.toleranceKmh} km/h",
                             fontFamily = JetBrainsMonoFamily,
                             fontWeight = FontWeight.Bold,
-                            color = EmeraldSafe
+                            color = c.accent
                         )
                     }
 
@@ -390,8 +422,8 @@ fun SettingsScreen(
                         valueRange = 0f..10f,
                         steps = 9,
                         colors = SliderDefaults.colors(
-                            thumbColor = EmeraldSafe,
-                            activeTrackColor = EmeraldSafe
+                            thumbColor = c.accent,
+                            activeTrackColor = c.accent
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -401,50 +433,39 @@ fun SettingsScreen(
                     Text(
                         text = stringResource(R.string.settings_tolerance_hint),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = c.textSecondary
                     )
                 }
             }
 
-            // 2. Native Android Picture-in-Picture Guide Card
+            // 3. Native Android Picture-in-Picture Guide Card
             Surface(
-                color = CockpitSurface,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.45f)),
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(cardBorderWidth, c.secondary.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PictureInPictureAlt,
-                            contentDescription = null,
-                            tint = TelemetryCyan,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_pip_guide_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
-                        )
-                    }
+                    SectionIconHeader(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = stringResource(R.string.settings_pip_guide_title),
+                        tint = c.secondary
+                    )
                     Text(
                         text = stringResource(R.string.settings_pip_guide_body),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = c.textSecondary
                     )
                     Button(
                         onClick = onEnterPipMode,
-                        colors = ButtonDefaults.buttonColors(containerColor = TelemetryBlue),
-                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = c.primaryAction),
+                        shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 50.dp)
                             .testTag("settings_open_pip_button")
                     ) {
                         Text(stringResource(R.string.pip_button_enter), color = SignWhite, fontWeight = FontWeight.Bold)
@@ -452,36 +473,25 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Vietnam Circular 38/2024 Reference Table
+            // 4. Vietnam Circular 38/2024 Reference Table
             Surface(
-                color = CockpitSurface,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, CockpitOutline),
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(cardBorderWidth, c.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Gavel,
-                            contentDescription = null,
-                            tint = AmberCaution,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_law_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
-                        )
-                    }
+                    SectionIconHeader(
+                        icon = Icons.Rounded.Gavel,
+                        title = stringResource(R.string.settings_law_title),
+                        tint = c.caution
+                    )
 
                     LawRow("Phương tiện", "Trong KDC", "Ngoài KDC", isHeader = true)
-                    HorizontalDivider(color = CockpitOutline)
+                    HorizontalDivider(color = c.outline)
                     LawRow("Ô tô con", "50 / 60", "80 / 90")
                     LawRow("Xe máy (>50cc)", "50 / 60", "60 / 70")
                     LawRow("Xe tải / Khách", "50 / 60", "70 / 80")
@@ -489,48 +499,37 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Camera AI Status Card
+            // 5. Camera AI Status Card
             Surface(
-                color = CockpitSurface,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, CockpitOutline),
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(cardBorderWidth, c.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = AmberCaution,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_ai_status_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
-                        )
-                    }
+                    SectionIconHeader(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = stringResource(R.string.settings_ai_status_title),
+                        tint = c.caution
+                    )
                     Text(
                         text = stringResource(R.string.settings_ai_status_placeholder),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = c.textSecondary
                     )
                 }
             }
 
-            // 5. Author & Version Info Card
+            // 6. Author & Version Info Card (v4.0)
             val context = LocalContext.current
             val phoneNumber = stringResource(R.string.about_phone_value)
             Surface(
-                color = CockpitSurface,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, EmeraldSafe.copy(alpha = 0.45f)),
+                color = c.surface,
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(cardBorderWidth, c.accent.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_author_card")
@@ -544,39 +543,28 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                tint = EmeraldSafe,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.about_section_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary
-                            )
-                        }
+                        SectionIconHeader(
+                            icon = Icons.Rounded.Person,
+                            title = stringResource(R.string.about_section_title),
+                            tint = c.accent
+                        )
                         Surface(
-                            color = EmeraldSafe.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, EmeraldSafe.copy(alpha = 0.5f))
+                            color = c.accent.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, c.accent.copy(alpha = 0.5f))
                         ) {
                             Text(
                                 text = stringResource(R.string.about_version_value),
                                 fontFamily = JetBrainsMonoFamily,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = EmeraldSafe,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                color = c.accent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
 
-                    HorizontalDivider(color = CockpitOutline)
+                    HorizontalDivider(color = c.outline)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -585,13 +573,13 @@ fun SettingsScreen(
                         Text(
                             text = stringResource(R.string.about_author_label),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = c.textSecondary
                         )
                         Text(
                             text = stringResource(R.string.about_author_value),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = c.textPrimary
                         )
                     }
 
@@ -602,14 +590,14 @@ fun SettingsScreen(
                         Text(
                             text = stringResource(R.string.about_phone_label),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = c.textSecondary
                         )
                         Text(
                             text = phoneNumber,
                             fontFamily = JetBrainsMonoFamily,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
-                            color = TelemetryCyan
+                            color = c.secondary
                         )
                     }
 
@@ -620,14 +608,14 @@ fun SettingsScreen(
                         Text(
                             text = stringResource(R.string.about_version_label),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = c.textSecondary
                         )
                         Text(
                             text = stringResource(R.string.about_version_value),
                             fontFamily = JetBrainsMonoFamily,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
-                            color = EmeraldSafe
+                            color = c.accent
                         )
                     }
 
@@ -636,27 +624,165 @@ fun SettingsScreen(
                             val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber"))
                             runCatching { context.startActivity(dialIntent) }
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, c.secondary.copy(alpha = 0.6f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 50.dp)
                             .testTag("call_author_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Phone,
+                            imageVector = Icons.Rounded.Phone,
                             contentDescription = null,
-                            tint = TelemetryCyan,
+                            tint = c.secondary,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = "  Liên hệ tác giả ($phoneNumber)",
-                            color = TextPrimary,
+                            color = c.textPrimary,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SectionIconHeader(
+    icon: ImageVector,
+    title: String,
+    tint: Color
+) {
+    val c = VietDriveTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tint.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = c.textPrimary
+        )
+    }
+}
+
+@Composable
+private fun ThemePreviewTile(
+    mode: AppThemeMode,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = VietDriveTheme.colors
+    val previewPalette = paletteFor(mode)
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) c.accentDeep else c.surfaceHigh,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) c.accent else c.outline
+        ),
+        modifier = modifier.heightIn(min = 112.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Rounded mini theme swatch card
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                previewPalette.background,
+                                previewPalette.backgroundGradientEnd
+                            )
+                        )
+                    )
+                    .border(1.dp, previewPalette.outline, RoundedCornerShape(14.dp))
+                    .padding(6.dp)
+            ) {
+                // Mini frosted / clay / obsidian surface pill inside preview
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(previewPalette.surface)
+                        .border(0.75.dp, previewPalette.outline, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(previewPalette.accent)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(previewPalette.secondary)
+                    )
+                }
+
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(c.accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = c.onAccent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = mode.label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) c.accentOnContainer else c.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = mode.description,
+                style = MaterialTheme.typography.labelSmall,
+                color = c.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -668,6 +794,7 @@ private fun VoiceSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     testTag: String
 ) {
+    val c = VietDriveTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -676,7 +803,7 @@ private fun VoiceSwitchRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = TextPrimary,
+            color = c.textPrimary,
             modifier = Modifier.weight(1f)
         )
         Switch(
@@ -684,7 +811,7 @@ private fun VoiceSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = SignWhite,
-                checkedTrackColor = EmeraldSafe
+                checkedTrackColor = c.accent
             ),
             modifier = Modifier.testTag(testTag)
         )
@@ -698,6 +825,7 @@ private fun LawRow(
     col3: String,
     isHeader: Boolean = false
 ) {
+    val c = VietDriveTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -709,21 +837,21 @@ private fun LawRow(
             text = col1,
             style = if (isHeader) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
             fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
-            color = if (isHeader) TextSecondary else TextPrimary,
+            color = if (isHeader) c.textSecondary else c.textPrimary,
             modifier = Modifier.weight(1.4f)
         )
         Text(
             text = col2,
             fontFamily = if (isHeader) null else JetBrainsMonoFamily,
             style = MaterialTheme.typography.labelMedium,
-            color = if (isHeader) TextSecondary else AmberCaution,
+            color = if (isHeader) c.textSecondary else c.caution,
             modifier = Modifier.weight(0.8f)
         )
         Text(
             text = col3,
             fontFamily = if (isHeader) null else JetBrainsMonoFamily,
             style = MaterialTheme.typography.labelMedium,
-            color = if (isHeader) TextSecondary else EmeraldSafe,
+            color = if (isHeader) c.textSecondary else c.accent,
             modifier = Modifier.weight(0.8f)
         )
     }

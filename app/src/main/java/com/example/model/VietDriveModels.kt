@@ -19,6 +19,17 @@ enum class VietDriveTab(val id: String, val label: String) {
     SETTINGS("settings", "Cài Đặt")
 }
 
+enum class AppThemeMode(val id: String, val label: String, val description: String) {
+    DEFAULT("default", "Mặc định", "Đêm tối tương phản cao"),
+    TERRACOTTA("terracotta", "Cam đất", "Ấm áp, dịu mắt lái xe"),
+    GLASS("glass", "Glass", "Kính mờ trong suốt hiện đại");
+
+    companion object {
+        fun fromId(id: String?): AppThemeMode =
+            entries.firstOrNull { it.id == id } ?: DEFAULT
+    }
+}
+
 enum class AlertKind(
     val id: String,
     val shortLabel: String,
