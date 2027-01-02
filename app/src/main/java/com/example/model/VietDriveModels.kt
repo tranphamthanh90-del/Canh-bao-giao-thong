@@ -155,12 +155,43 @@ data class GpsReading(
     val lng: Double,
     val speedKmh: Int,
     val headingDegrees: Float?,
-    val accuracyMeters: Int
+    val accuracyMeters: Int,
+    val altitudeMeters: Double? = null
 )
+
+data class WeatherInfo(
+    val temperatureC: Int,
+    val weatherCode: Int,
+    val conditionLabel: String,
+    val humidityPercent: Int? = null,
+    val elevationMeters: Int? = null
+)
+
+data class OsmRoadSpeedData(
+    val generalSpeedKmh: Int? = null,
+    val carSpeedKmh: Int? = null,
+    val motorbikeSpeedKmh: Int? = null,
+    val truckSpeedKmh: Int? = null,
+    val mopedSpeedKmh: Int? = null,
+    val rightLaneSpeedKmh: Int? = null,
+    val innerLaneSpeedKmh: Int? = null,
+    val highwayClass: String? = null,
+    val isExpressway: Boolean = false,
+    val osmUrbanHint: Boolean? = null
+) {
+    val hasAnySpeedData: Boolean
+        get() = generalSpeedKmh != null ||
+            carSpeedKmh != null ||
+            motorbikeSpeedKmh != null ||
+            truckSpeedKmh != null ||
+            mopedSpeedKmh != null ||
+            rightLaneSpeedKmh != null ||
+            innerLaneSpeedKmh != null
+}
 
 data class OverpassResult(
     val roadName: String?,
-    val maxSpeedKmh: Int?,
+    val speedData: OsmRoadSpeedData?,
     val isDualCarriageway: Boolean?,
     val points: List<RoadPoint>
 )

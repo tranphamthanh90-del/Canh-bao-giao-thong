@@ -16,15 +16,19 @@ import com.example.data.RoadPointRepository
 import com.example.data.UserPreferencesRepository
 import com.example.data.UserSettings
 import com.example.data.VietDriveDatabase
+import com.example.data.WeatherRepository
 import com.example.model.ActiveAlert
 import com.example.model.AlertKind
 import com.example.model.AppThemeMode
 import com.example.model.GpsReading
+import com.example.model.OsmRoadSpeedData
 import com.example.model.PointSource
 import com.example.model.RoadPoint
 import com.example.model.TrafficLawEngine
 import com.example.model.VehicleType
 import com.example.model.VietDriveTab
+import com.example.model.WeatherInfo
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,8 +47,9 @@ data class VietDriveUiState(
     val cameraPermissionGranted: Boolean = false,
     val gpsStatus: String = "Đang chờ cấp quyền & tín hiệu GPS...",
     val gpsReading: GpsReading? = null,
+    val weatherInfo: WeatherInfo? = null,
     val roadName: String = "Chưa xác định tuyến đường",
-    val osmMaxSpeed: Int? = null,
+    val osmSpeedData: OsmRoadSpeedData? = null,
     val osmPoints: List<RoadPoint> = emptyList(),
     val customPoints: List<RoadPoint> = emptyList(),
     // Simulation mode
@@ -72,12 +77,15 @@ data class VietDriveUiState(
     val currentSpeedKmh: Int
         get() = if (simMode) simSpeedKmh else (gpsReading?.speedKmh ?: 0)
 
+    val displayAltitudeMeters: Int?
+        get() = gpsReading?.altitudeMeters?.roundToInt() ?: weatherInfo?.elevationMeters
+
     val speedLimitKmh: Int
         get() = TrafficLawEngine.computeEffectiveLimit(
             vehicle = settings.vehicle,
             isUrban = settings.isUrban,
             isDualCarriageway = settings.isDualRoad,
-            osmMaxSpeed = osmMaxSpeed,
+            osmSpeedData = osmSpeedData,
             aiOverrideSpeed = validAiLimit,
             simMode = simMode,
             simLimitOverride = simLimitOverride
@@ -87,7 +95,12 @@ data class VietDriveUiState(
         get() = when {
             simMode && simLimitOverride != null -> "Nguồn: Mô phỏng"
             validAiLimit != null -> if (isLiveAiConnected) "Nguồn: Camera AI" else "Nguồn: Mẫu AI"
-            osmMaxSpeed != null -> "Nguồn: OSM"
+            osmSpeedData?.hasAnySpeedData == true -> when {
+                osmSpeedData.isExpressway -> "OSM • Cao tốc"
+                settings.vehicle == VehicleType.MOTORBIKE && osmSpeedData.motorbikeSpeedKmh != null -> "OSM • Xe máy"
+                settings.vehicle == VehicleType.CAR && osmSpeedData.carSpeedKmh != null -> "OSM • Ô tô"
+                else -> "OSM • ${settings.vehicle.shortLabel}"
+            }
             else -> "Luật TT38/2024"
         }
 
@@ -121,6 +134,7 @@ class VietDriveViewModel(
     private val pointRepository: RoadPointRepository,
     private val prefsRepository: UserPreferencesRepository,
     private val overpassRepository: OverpassRepository,
+    private val weatherRepository: WeatherRepository,
     private val locationTracker: LocationTracker,
     private val aiRepository: TrafficSignAiRepository,
     private val voiceManager: VoiceAlertManager
@@ -233,23 +247,42 @@ class VietDriveViewModel(
                         )
                     }
                     evaluateAudioTriggers()
-                    fetchOverpassForLocation(reading.lat, reading.lng)
+                    fetchOverpassForLocation(
+                        lat = reading.lat,
+                        lng = reading.lng,
+                        headingDegrees = reading.headingDegrees
+                    )
+                    fetchWeatherForLocation(
+                        lat = reading.lat,
+                        lng = reading.lng
+                    )
                 }
         }
     }
 
-    private fun fetchOverpassForLocation(lat: Double, lng: Double) {
+    private fun fetchWeatherForLocation(lat: Double, lng: Double) {
         viewModelScope.launch {
-            val result = overpassRepository.fetchRoadContextIfNeeded(lat, lng) ?: return@launch
+            val info = weatherRepository.fetchWeatherIfNeeded(lat, lng) ?: return@launch
+            _uiState.update { it.copy(weatherInfo = info) }
+        }
+    }
+
+    private fun fetchOverpassForLocation(lat: Double, lng: Double, headingDegrees: Float?) {
+        viewModelScope.launch {
+            val result = overpassRepository.fetchRoadContextIfNeeded(lat, lng, headingDegrees) ?: return@launch
             _uiState.update { current ->
                 current.copy(
                     roadName = result.roadName ?: current.roadName,
-                    osmMaxSpeed = result.maxSpeedKmh,
+                    osmSpeedData = result.speedData,
                     osmPoints = result.points
                 )
             }
             if (result.isDualCarriageway != null) {
                 prefsRepository.setDualRoad(result.isDualCarriageway)
+            }
+            val osmUrbanHint = result.speedData?.osmUrbanHint
+            if (osmUrbanHint != null) {
+                prefsRepository.setUrban(osmUrbanHint)
             }
             evaluateAudioTriggers()
         }
@@ -804,6 +837,7 @@ class VietDriveViewModel(
                 pointRepository = RoadPointRepository(db.roadPointDao()),
                 prefsRepository = UserPreferencesRepository(appContext),
                 overpassRepository = OverpassRepository(),
+                weatherRepository = WeatherRepository(),
                 locationTracker = LocationTracker(appContext),
                 aiRepository = PlaceholderTrafficSignAiRepository(),
                 voiceManager = VoiceAlertManager(appContext)

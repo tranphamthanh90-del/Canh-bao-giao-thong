@@ -37,13 +37,15 @@ class LocationTracker(context: Context) {
                 }
                 val filteredKmh = if (rawKmh < 3) 0 else rawKmh
                 val heading = if (loc.hasBearing()) loc.bearing else null
+                val altitude = if (loc.hasAltitude()) loc.altitude else null
                 trySend(
                     GpsReading(
                         lat = loc.latitude,
                         lng = loc.longitude,
                         speedKmh = filteredKmh,
                         headingDegrees = heading,
-                        accuracyMeters = loc.accuracy.roundToInt()
+                        accuracyMeters = loc.accuracy.roundToInt(),
+                        altitudeMeters = altitude
                     )
                 )
             }

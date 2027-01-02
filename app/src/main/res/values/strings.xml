@@ -17,8 +17,13 @@
     <string name="road_two_way">Đường 2 chiều</string>
     <string name="voice_on">Giọng nói: BẬT</string>
     <string name="voice_off">Giọng nói: TẮT</string>
-    <string name="pin_section_title">Ghim nhanh tại vị trí hiện tại</string>
+    <string name="pin_section_title">Ghim nhanh vị trí</string>
+    <string name="pin_expand_more">Mở rộng</string>
+    <string name="pin_collapse">Thu gọn</string>
+    <string name="hud_weather_loading">Đang cập nhật thời tiết</string>
+    <string name="hud_altitude_label">Độ cao</string>
     <string name="pin_camera">+ Camera</string>
+    <string name="pin_speed_short">+ Tốc độ</string>
     <string name="pin_traffic_light">+ Đèn xanh đỏ</string>
     <string name="pin_speed_limit">+ Biển tốc độ</string>
     <string name="pin_residential_start">+ Vào khu dân cư</string>
@@ -90,8 +95,8 @@
     <string name="about_phone_label">Số DĐ</string>
     <string name="about_phone_value">0903193990</string>
     <string name="about_version_label">Phiên bản</string>
-    <string name="about_version_value">v4.0</string>
-    <string name="hud_author_footer">Vietdrive Guard by Mr Thanh • v4.0 • 0903193990</string>
+    <string name="about_version_value">v4.1</string>
+    <string name="hud_author_footer">Vietdrive Guard by Mr Thanh • v4.1 • 0903193990</string>
     <string name="grant_gps_permission">Cấp quyền GPS</string>
     <string name="grant_camera_permission">Cấp quyền Camera</string>
     <string name="cd_dismiss_alert">Đóng cảnh báo</string>
